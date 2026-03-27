@@ -6,7 +6,6 @@ import logging
 from dataclasses import dataclass
 from pathlib import Path
 
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from fintrack.anomaly import detect_anomaly
@@ -45,6 +44,19 @@ def run_import(
 
     new_txs: list[Transaction] = []
     for raw in raw_txs:
+        # Check for duplicate
+        exists = session.query(Transaction).filter_by(
+            date=raw.date,
+            recipient=raw.recipient,
+            amount=raw.amount,
+            account_type=raw.account_type
+        ).first()
+
+        if exists:
+            result.skipped_duplicates += 1
+            logger.debug("Duplicate skipped: %s %s %s", raw.date, raw.recipient, raw.amount)
+            continue
+
         tx = Transaction(
             date=raw.date,
             recipient=raw.recipient,
@@ -55,15 +67,10 @@ def run_import(
             account_type=raw.account_type,
             source_file=raw.source_file,
         )
-        try:
-            session.add(tx)
-            session.flush()  # get the id assigned, check unique constraint
-            new_txs.append(tx)
-            result.imported += 1
-        except IntegrityError:
-            session.rollback()  # rollback savepoint
-            result.skipped_duplicates += 1
-            logger.debug("Duplicate skipped: %s %s %s", raw.date, raw.recipient, raw.amount)
+        session.add(tx)
+        session.flush()  # get the id assigned
+        new_txs.append(tx)
+        result.imported += 1
 
     # Phase 2: Deterministic rules
     for tx in new_txs:
