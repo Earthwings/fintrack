@@ -1,0 +1,31 @@
+[project]
+name = "fin-track"
+version = "0.1.0"
+description = "Local AI-powered personal finance tracker"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "ollama>=0.6.1",
+    "pandas>=3.0.1",
+    "sqlalchemy>=2.0.48",
+    "fastapi>=0.115.0",
+    "uvicorn>=0.34.0",
+    "jinja2>=3.1.0",
+    "python-multipart>=0.0.20",
+    "typer>=0.15.0",
+]
+
+[project.scripts]
+fintrack = "fintrack.cli:app"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.15.8",
+    "pytest>=8.0.0",
+]
