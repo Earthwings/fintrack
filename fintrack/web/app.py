@@ -77,8 +77,9 @@ async def dashboard(request: Request):
     session.close()
 
     return templates.TemplateResponse(
-        "dashboard.html",
-        {
+        request=request,
+        name="dashboard.html",
+        context={
             "request": request,
             "chart_data": chart_data,
             "total_spending": total_spending,
@@ -121,8 +122,9 @@ async def transactions(
     session.close()
 
     return templates.TemplateResponse(
-        "transactions.html",
-        {
+        request=request,
+        name="transactions.html",
+        context={
             "request": request,
             "transactions": txs,
             "categories": CATEGORIES,
@@ -158,8 +160,9 @@ async def review_page(request: Request):
     session.close()
 
     return templates.TemplateResponse(
-        "review.html",
-        {
+        request=request,
+        name="review.html",
+        context={
             "request": request,
             "transactions": txs,
             "categories": CATEGORIES,
@@ -239,8 +242,9 @@ async def monthly_report(request: Request, year: int, month: int):
     session.close()
 
     return templates.TemplateResponse(
-        "report.html",
-        {
+        request=request,
+        name="report.html",
+        context={
             "request": request,
             "year": year,
             "month": month,
@@ -258,7 +262,9 @@ async def import_page(request: Request):
     review_count = _review_count(session)
     session.close()
     return templates.TemplateResponse(
-        "import.html", {"request": request, "review_count": review_count}
+        request=request,
+        name="import.html",
+        context={"request": request, "review_count": review_count},
     )
 
 
@@ -280,8 +286,9 @@ async def do_import(request: Request, file: UploadFile):
         session.close()
 
     return templates.TemplateResponse(
-        "import.html",
-        {
+        request=request,
+        name="import.html",
+        context={
             "request": request,
             "result": result,
             "filename": file.filename,
