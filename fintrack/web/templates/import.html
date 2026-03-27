@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Import – FinTrack{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <h1>CSV importieren</h1>
+</div>
+
+{% if result %}
+<div class="import-result">
+  <p>✅ <strong>{{ filename }}</strong> importiert</p>
+  <ul>
+    <li>{{ result.imported }} neue Buchungen</li>
+    <li>{{ result.skipped_duplicates }} bereits bekannt (übersprungen)</li>
+    <li>{{ result.auto_categorized }} automatisch kategorisiert</li>
+    <li>{{ result.llm_categorized }} per KI kategorisiert</li>
+    <li class="highlight">{{ result.needs_review }} warten auf Review</li>
+    {% if result.anomalies > 0 %}
+    <li class="warning">{{ result.anomalies }} Anomalien erkannt</li>
+    {% endif %}
+  </ul>
+  {% if result.needs_review > 0 or result.anomalies > 0 %}
+  <a href="/review" class="btn btn-primary">Review starten →</a>
+  {% endif %}
+</div>
+{% endif %}
+
+<section class="card">
+  <form method="post" enctype="multipart/form-data" class="import-form">
+    <div class="upload-area" id="upload-area">
+      <p>📂 ING-Kontoauszug (CSV) hier ablegen</p>
+      <p class="upload-hint">oder klicken zum Auswählen</p>
+      <input type="file" name="file" id="file-input" accept=".csv" required>
+    </div>
+    <div id="file-name" class="file-name-display"></div>
+    <button type="submit" class="btn btn-primary btn-full">Importieren</button>
+  </form>
+</section>
+
+<script>
+const area = document.getElementById('upload-area');
+const input = document.getElementById('file-input');
+const display = document.getElementById('file-name');
+
+area.addEventListener('click', () => input.click());
+area.addEventListener('dragover', e => { e.preventDefault(); area.classList.add('drag-over'); });
+area.addEventListener('dragleave', () => area.classList.remove('drag-over'));
+area.addEventListener('drop', e => {
+  e.preventDefault();
+  area.classList.remove('drag-over');
+  if (e.dataTransfer.files[0]) {
+    input.files = e.dataTransfer.files;
+    display.textContent = e.dataTransfer.files[0].name;
+  }
+});
+input.addEventListener('change', () => {
+  display.textContent = input.files[0]?.name || '';
+});
+</script>
+{% endblock %}

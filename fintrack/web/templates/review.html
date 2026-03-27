@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Review – FinTrack{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <h1>Review</h1>
+  <p class="subtitle">{{ transactions|length }} Buchungen offen</p>
+</div>
+
+{% if not transactions %}
+  <div class="empty-state">
+    <p>🎉 Alles erledigt!</p>
+    <a href="/" class="btn btn-primary">Zurück zum Dashboard</a>
+  </div>
+{% else %}
+  {% for tx in transactions %}
+  <div class="review-card {% if tx.is_anomaly %}anomaly{% endif %}">
+    <div class="tx-header">
+      <span class="tx-date">{{ tx.date.strftime('%d.%m.%Y') }}</span>
+      <span class="tx-amount {% if tx.amount < 0 %}negative{% else %}positive{% endif %}">
+        {{ "%+.2f"|format(tx.amount) }} €
+      </span>
+    </div>
+    <div class="tx-recipient">{{ tx.recipient }}</div>
+    {% if tx.purpose %}
+      <div class="tx-purpose">{{ tx.purpose }}</div>
+    {% endif %}
+    {% if tx.is_anomaly %}
+      <div class="anomaly-banner">⚠️ {{ tx.anomaly_reason or 'Anomalie erkannt' }}</div>
+    {% endif %}
+    {% if tx.category %}
+      <div class="tx-current-cat">Aktuell: <em>{{ tx.category }}</em></div>
+    {% endif %}
+
+    <form method="post" action="/transactions/{{ tx.id }}/categorize" class="cat-form">
+      <input type="hidden" name="redirect_to" value="/review">
+
+      <div class="form-row">
+        <label for="cat-{{ tx.id }}">Kategorie</label>
+        <select id="cat-{{ tx.id }}" name="category" class="select-cat"
+                onchange="updateSubLabel(this, {{ tx.id }})">
+          <option value="">– wählen –</option>
+          {% for cat in categories %}
+          <option value="{{ cat }}" {% if tx.category == cat %}selected{% endif %}>{{ cat }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="form-row" id="sublabel-row-{{ tx.id }}" style="display:none">
+        <label for="sub-{{ tx.id }}">Sub-label</label>
+        <select id="sub-{{ tx.id }}" name="sub_label" class="select-cat">
+          <option value="">–</option>
+        </select>
+      </div>
+
+      <div class="form-row" id="trip-row-{{ tx.id }}" style="display:none">
+        <label for="trip-{{ tx.id }}">Trip-Tag</label>
+        <input id="trip-{{ tx.id }}" name="trip_tag" type="text"
+               value="{{ tx.trip_tag or '' }}"
+               list="trip-tags" placeholder="z.B. Camping Aach Juli 2025"
+               class="input-text">
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-full">✓ Speichern</button>
+    </form>
+  </div>
+  {% endfor %}
+{% endif %}
+
+<datalist id="trip-tags">
+  {% for tag in trip_tags %}
+  <option value="{{ tag }}">
+  {% endfor %}
+</datalist>
+
+<script>
+const SUB_LABELS = {{ sub_labels | tojson }};
+
+function updateSubLabel(select, txId) {
+  const cat = select.value;
+  const subRow = document.getElementById('sublabel-row-' + txId);
+  const subSel = document.getElementById('sub-' + txId);
+  const tripRow = document.getElementById('trip-row-' + txId);
+
+  // Sub-labels
+  const subs = SUB_LABELS[cat] || [];
+  if (subs.length > 0) {
+    subSel.innerHTML = '<option value="">–</option>' +
+      subs.map(s => `<option value="${s}">${s}</option>`).join('');
+    subRow.style.display = '';
+  } else {
+    subRow.style.display = 'none';
+  }
+
+  // Trip tag only for Travel
+  tripRow.style.display = cat === 'Travel' ? '' : 'none';
+}
+
+// Init existing selections on page load
+document.querySelectorAll('.select-cat[id^="cat-"]').forEach(sel => {
+  const txId = sel.id.replace('cat-', '');
+  updateSubLabel(sel, txId);
+});
+</script>
+{% endblock %}

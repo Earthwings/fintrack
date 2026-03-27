@@ -1,0 +1,107 @@
+"""FinTrack – LLM categorization via Ollama (RAG + few-shot)."""
+from __future__ import annotations
+
+import logging
+from typing import Optional
+
+import ollama
+from sqlalchemy.orm import Session
+
+from fintrack.categories import CATEGORIES, CATEGORY_SET
+from fintrack.models import Transaction
+
+logger = logging.getLogger(__name__)
+
+_SYSTEM_PROMPT = """\
+You are a personal finance categorization assistant.
+Your task is to assign exactly one category to a bank transaction.
+
+Available categories:
+{categories}
+
+Rules:
+- Respond with ONLY the category name, nothing else.
+- Do not explain your reasoning.
+- Do not add punctuation or quotes.
+- If unsure, respond with: Other
+""".format(
+    categories="\n".join(f"- {c}" for c in CATEGORIES)
+)
+
+
+def _build_prompt(recipient: str, purpose: str, examples: list[Transaction]) -> str:
+    lines = []
+
+    if examples:
+        lines.append("Here are similar past transactions and their categories:\n")
+        for ex in examples[-5:]:  # max 5 examples
+            lines.append(
+                f"Recipient: {ex.recipient}\nPurpose: {ex.raw_purpose or ex.purpose}\n"
+                f"→ Category: {ex.category}\n"
+            )
+        lines.append("---\n")
+
+    lines.append("Now categorize this transaction:")
+    lines.append(f"Recipient: {recipient}")
+    lines.append(f"Purpose: {purpose}")
+    lines.append("\nRespond with only the category name.")
+    return "\n".join(lines)
+
+
+def _fetch_similar(session: Session, recipient: str, purpose: str) -> list[Transaction]:
+    """RAG: retrieve past transactions with the same recipient (or similar purpose)."""
+    rows = (
+        session.query(Transaction)
+        .filter(
+            Transaction.category.isnot(None),
+            Transaction.recipient.ilike(f"%{recipient[:20]}%"),
+        )
+        .order_by(
+            # Prefer manual corrections for highest-quality few-shot examples
+            Transaction.status.desc(),
+            Transaction.date.desc(),
+        )
+        .limit(5)
+        .all()
+    )
+    return rows
+
+
+def llm_categorize(
+    recipient: str,
+    purpose: str,
+    raw_purpose: str,
+    session: Session,
+    model: str = "llama3.2:3b",
+    base_url: str = "http://localhost:11434",
+) -> Optional[str]:
+    """
+    Ask the LLM to categorize a transaction.
+    Returns a valid category string, or None on failure.
+    """
+    examples = _fetch_similar(session, recipient, purpose)
+    prompt = _build_prompt(recipient, raw_purpose or purpose, examples)
+
+    try:
+        client = ollama.Client(host=base_url)
+        response = client.chat(
+            model=model,
+            messages=[
+                {"role": "system", "content": _SYSTEM_PROMPT},
+                {"role": "user", "content": prompt},
+            ],
+            options={"temperature": 0},
+        )
+        raw = response.message.content.strip()
+        # Validate against known categories
+        if raw in CATEGORY_SET:
+            return raw
+        # Try case-insensitive match
+        for cat in CATEGORIES:
+            if cat.lower() == raw.lower():
+                return cat
+        logger.warning("LLM returned unknown category: %r", raw)
+        return None
+    except Exception as exc:
+        logger.error("Ollama call failed: %s", exc)
+        return None

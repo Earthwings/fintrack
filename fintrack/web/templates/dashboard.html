@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Dashboard – FinTrack{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <h1>{{ year }}-{{ "%02d"|format(month) }}</h1>
+  <p class="subtitle">Gesamtausgaben: <strong>{{ "%.2f"|format(total_spending) }} €</strong></p>
+</div>
+
+{% if review_count > 0 %}
+<a href="/review" class="alert-card">
+  ⚠️ <strong>{{ review_count }} Buchungen</strong> warten auf Review →
+</a>
+{% endif %}
+
+<section class="card">
+  <h2>Ausgaben nach Kategorie</h2>
+  {% if chart_data %}
+    {% set max_val = chart_data | map(attribute='amount') | max %}
+    <div class="bar-chart">
+      {% for item in chart_data %}
+      <div class="bar-row">
+        <span class="bar-label">{{ item.category }}</span>
+        <div class="bar-track">
+          <div class="bar-fill" style="width: {{ (item.amount / max_val * 100) | round | int }}%"></div>
+        </div>
+        <span class="bar-value">{{ "%.0f"|format(item.amount) }} €</span>
+      </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="empty">Keine Ausgaben in diesem Monat.</p>
+  {% endif %}
+</section>
+
+<div class="quick-links">
+  <a href="/report/{{ year }}/{{ month }}" class="btn btn-secondary">📊 Monatsbericht</a>
+  <a href="/import" class="btn btn-secondary">📤 CSV importieren</a>
+</div>
+
+{% endblock %}

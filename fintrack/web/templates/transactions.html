@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Buchungen – FinTrack{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <h1>Buchungen</h1>
+  <p class="subtitle">{{ total }} Einträge</p>
+</div>
+
+<form method="get" class="filter-bar">
+  <input type="month" name="month" value="{{ filters.month or '' }}" class="input-text">
+  <select name="account" class="select-cat">
+    <option value="">Alle Konten</option>
+    <option value="joint" {% if filters.account == 'joint' %}selected{% endif %}>Gemeinschaftlich</option>
+    <option value="individual" {% if filters.account == 'individual' %}selected{% endif %}>Einzeln</option>
+  </select>
+  <select name="category" class="select-cat">
+    <option value="">Alle Kategorien</option>
+    {% for cat in categories %}
+    <option value="{{ cat }}" {% if filters.category == cat %}selected{% endif %}>{{ cat }}</option>
+    {% endfor %}
+  </select>
+  <select name="status" class="select-cat">
+    <option value="">Alle Status</option>
+    <option value="needs_review" {% if filters.status == 'needs_review' %}selected{% endif %}>Review</option>
+    <option value="auto_categorized" {% if filters.status == 'auto_categorized' %}selected{% endif %}>Auto</option>
+    <option value="llm_categorized" {% if filters.status == 'llm_categorized' %}selected{% endif %}>LLM</option>
+    <option value="manual_correction" {% if filters.status == 'manual_correction' %}selected{% endif %}>Manuell</option>
+  </select>
+  <button type="submit" class="btn btn-secondary">Filtern</button>
+</form>
+
+<div class="tx-list">
+  {% for tx in transactions %}
+  <div class="tx-row {% if tx.is_anomaly %}anomaly-row{% endif %}">
+    <span class="tx-date-sm">{{ tx.date.strftime('%d.%m') }}</span>
+    <span class="tx-recipient-sm">{{ tx.recipient[:35] }}</span>
+    <span class="tx-cat-badge">{{ tx.category or '–' }}</span>
+    <span class="tx-amount {% if tx.amount < 0 %}negative{% else %}positive{% endif %}">
+      {{ "%+.2f"|format(tx.amount) }} €
+    </span>
+    <a href="/review" class="edit-link">✏</a>
+  </div>
+  {% else %}
+  <p class="empty">Keine Buchungen gefunden.</p>
+  {% endfor %}
+</div>
+
+{% if total > page_size %}
+<div class="pagination">
+  {% if page > 1 %}
+  <a href="?page={{ page - 1 }}" class="btn btn-secondary">← Zurück</a>
+  {% endif %}
+  <span>Seite {{ page }} / {{ ((total - 1) // page_size + 1) }}</span>
+  {% if page * page_size < total %}
+  <a href="?page={{ page + 1 }}" class="btn btn-secondary">Weiter →</a>
+  {% endif %}
+</div>
+{% endif %}
+
+{% endblock %}

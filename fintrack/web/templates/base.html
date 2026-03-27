@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}FinTrack{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="navbar">
+    <a href="/" class="brand">💰 FinTrack</a>
+    <nav>
+      <a href="/" class="nav-link">Dashboard</a>
+      <a href="/transactions" class="nav-link">Buchungen</a>
+      <a href="/review" class="nav-link nav-review">
+        Review
+        {% if review_count > 0 %}<span class="badge">{{ review_count }}</span>{% endif %}
+      </a>
+      <a href="/import" class="nav-link">Import</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

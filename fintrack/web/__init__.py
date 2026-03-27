@@ -1,0 +1,1 @@
+"""FinTrack Web UI package."""

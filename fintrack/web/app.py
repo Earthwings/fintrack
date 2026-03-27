@@ -1,0 +1,289 @@
+"""FinTrack – FastAPI web application."""
+from __future__ import annotations
+
+from datetime import date
+from pathlib import Path
+from typing import Optional
+
+from fastapi import FastAPI, Form, Request, UploadFile
+from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from sqlalchemy import extract, func
+
+from fintrack.categories import CATEGORIES, SUB_LABELS
+from fintrack.db import get_session
+from fintrack.models import Transaction
+from fintrack.pipeline import run_import
+from fintrack.rules import load_rules
+
+BASE_DIR = Path(__file__).parent
+templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+
+app = FastAPI(title="FinTrack")
+app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
+
+# ------------------------------------------------------------------
+# Helpers
+# ------------------------------------------------------------------
+
+def _current_ym() -> tuple[int, int]:
+    today = date.today()
+    return today.year, today.month
+
+
+def _review_count(session) -> int:
+    return (
+        session.query(func.count(Transaction.id))
+        .filter(
+            (Transaction.status == "needs_review") | (Transaction.is_anomaly == True)  # noqa: E712
+        )
+        .scalar()
+        or 0
+    )
+
+
+# ------------------------------------------------------------------
+# Routes
+# ------------------------------------------------------------------
+
+@app.get("/", response_class=HTMLResponse)
+async def dashboard(request: Request):
+    session = get_session()
+    year, month = _current_ym()
+
+    # Spending by category this month
+    rows = (
+        session.query(Transaction.category, func.sum(Transaction.amount))
+        .filter(
+            extract("year", Transaction.date) == year,
+            extract("month", Transaction.date) == month,
+            Transaction.amount < 0,
+            Transaction.category.isnot(None),
+        )
+        .group_by(Transaction.category)
+        .order_by(func.sum(Transaction.amount))
+        .all()
+    )
+
+    chart_data = [
+        {"category": cat or "Other", "amount": abs(float(total))}
+        for cat, total in rows
+        if total
+    ]
+    total_spending = sum(d["amount"] for d in chart_data)
+    review_count = _review_count(session)
+    session.close()
+
+    return templates.TemplateResponse(
+        "dashboard.html",
+        {
+            "request": request,
+            "chart_data": chart_data,
+            "total_spending": total_spending,
+            "review_count": review_count,
+            "year": year,
+            "month": month,
+        },
+    )
+
+
+@app.get("/transactions", response_class=HTMLResponse)
+async def transactions(
+    request: Request,
+    page: int = 1,
+    month: Optional[str] = None,
+    account: Optional[str] = None,
+    category: Optional[str] = None,
+    status: Optional[str] = None,
+):
+    session = get_session()
+    PAGE_SIZE = 50
+    q = session.query(Transaction)
+
+    if month:
+        year_m, m_m = map(int, month.split("-"))
+        q = q.filter(
+            extract("year", Transaction.date) == year_m,
+            extract("month", Transaction.date) == m_m,
+        )
+    if account:
+        q = q.filter(Transaction.account_type == account)
+    if category:
+        q = q.filter(Transaction.category == category)
+    if status:
+        q = q.filter(Transaction.status == status)
+
+    total = q.count()
+    txs = q.order_by(Transaction.date.desc()).offset((page - 1) * PAGE_SIZE).limit(PAGE_SIZE).all()
+    review_count = _review_count(session)
+    session.close()
+
+    return templates.TemplateResponse(
+        "transactions.html",
+        {
+            "request": request,
+            "transactions": txs,
+            "categories": CATEGORIES,
+            "page": page,
+            "total": total,
+            "page_size": PAGE_SIZE,
+            "filters": {"month": month, "account": account, "category": category, "status": status},
+            "review_count": review_count,
+        },
+    )
+
+
+@app.get("/review", response_class=HTMLResponse)
+async def review_page(request: Request):
+    session = get_session()
+    txs = (
+        session.query(Transaction)
+        .filter(
+            (Transaction.status == "needs_review") | (Transaction.is_anomaly == True)  # noqa: E712
+        )
+        .order_by(Transaction.date.desc())
+        .all()
+    )
+    # Collect existing trip tags for autocomplete
+    trip_tags = [
+        r[0]
+        for r in session.query(Transaction.trip_tag)
+        .filter(Transaction.trip_tag.isnot(None))
+        .distinct()
+        .all()
+    ]
+    review_count = _review_count(session)
+    session.close()
+
+    return templates.TemplateResponse(
+        "review.html",
+        {
+            "request": request,
+            "transactions": txs,
+            "categories": CATEGORIES,
+            "sub_labels": SUB_LABELS,
+            "trip_tags": trip_tags,
+            "review_count": review_count,
+        },
+    )
+
+
+@app.post("/transactions/{tx_id}/categorize")
+async def categorize(
+    tx_id: int,
+    category: str = Form(...),
+    sub_label: str = Form(""),
+    trip_tag: str = Form(""),
+    redirect_to: str = Form("/review"),
+):
+    session = get_session()
+    tx = session.get(Transaction, tx_id)
+    if tx:
+        tx.category = category
+        tx.sub_label = sub_label or None
+        tx.trip_tag = trip_tag or None
+        tx.status = "manual_correction"
+        session.commit()
+    session.close()
+    return RedirectResponse(redirect_to, status_code=303)
+
+
+@app.get("/report/{year}/{month}", response_class=HTMLResponse)
+async def monthly_report(request: Request, year: int, month: int):
+    session = get_session()
+
+    rows = (
+        session.query(
+            Transaction.category,
+            func.count(Transaction.id),
+            func.sum(Transaction.amount),
+        )
+        .filter(
+            extract("year", Transaction.date) == year,
+            extract("month", Transaction.date) == month,
+            Transaction.amount < 0,
+            Transaction.category.isnot(None),
+        )
+        .group_by(Transaction.category)
+        .order_by(func.sum(Transaction.amount))
+        .all()
+    )
+
+    report_rows = [
+        {
+            "category": cat,
+            "count": count,
+            "total": abs(float(total)),
+        }
+        for cat, count, total in rows
+        if total
+    ]
+    grand_total = sum(r["total"] for r in report_rows)
+
+    # Trip summaries
+    trips = (
+        session.query(Transaction.trip_tag, func.sum(Transaction.amount))
+        .filter(
+            extract("year", Transaction.date) == year,
+            extract("month", Transaction.date) == month,
+            Transaction.trip_tag.isnot(None),
+        )
+        .group_by(Transaction.trip_tag)
+        .all()
+    )
+    trip_rows = [{"tag": tag, "total": abs(float(total))} for tag, total in trips]
+
+    review_count = _review_count(session)
+    session.close()
+
+    return templates.TemplateResponse(
+        "report.html",
+        {
+            "request": request,
+            "year": year,
+            "month": month,
+            "rows": report_rows,
+            "grand_total": grand_total,
+            "trips": trip_rows,
+            "review_count": review_count,
+        },
+    )
+
+
+@app.get("/import", response_class=HTMLResponse)
+async def import_page(request: Request):
+    session = get_session()
+    review_count = _review_count(session)
+    session.close()
+    return templates.TemplateResponse(
+        "import.html", {"request": request, "review_count": review_count}
+    )
+
+
+@app.post("/import")
+async def do_import(request: Request, file: UploadFile):
+    import tempfile
+
+    rules = load_rules("rules.yaml")
+    with tempfile.NamedTemporaryFile(suffix=".csv", delete=False) as tmp:
+        content = await file.read()
+        tmp.write(content)
+        tmp_path = Path(tmp.name)
+
+    session = get_session()
+    try:
+        result = run_import(tmp_path, session, rules)
+    finally:
+        tmp_path.unlink(missing_ok=True)
+        session.close()
+
+    return templates.TemplateResponse(
+        "import.html",
+        {
+            "request": request,
+            "result": result,
+            "filename": file.filename,
+            "review_count": result.needs_review + result.anomalies,
+        },
+    )

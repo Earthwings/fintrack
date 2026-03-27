@@ -1,0 +1,115 @@
+# FinTrack – Deterministic Categorization Rules
+# Rules are evaluated in order; first match wins.
+# 'match.recipient' and 'match.purpose' are case-insensitive regex patterns.
+# Both conditions must match if both are specified.
+
+# ── Income ─────────────────────────────────────────────────────────────────
+- match:
+    recipient: "Robert Bosch"
+  category: Income
+
+- match:
+    recipient: "Bundesagentur fur Arbeit|Familienkasse"
+  category: Income
+  sub_label: "Child Benefits"
+
+- match:
+    recipient: "Finanzamt"
+  category: Taxes
+
+# ── Transfers ──────────────────────────────────────────────────────────────
+- match:
+    recipient: "Dennis Nienhueser|Dennis Nienhu.ser|Dr\\. Miriam|Nienhueser, Dr\\., Miriam|NIENHUESER"
+    purpose: "Regelbetrag|Uebertrag|Haushalt"
+  category: Transfers
+  sub_label: "Household Allowance"
+
+- match:
+    recipient: "Dennis Nienhueser|Dennis Nienhu.ser|Dr\\. Miriam|NIENHUESER|DENNIS NIENHU"
+  category: Transfers
+  sub_label: "Own Account"
+
+# ── Rent ───────────────────────────────────────────────────────────────────
+- match:
+    purpose: "Miete|Warmmiete|Kaltmiete|Betriebskosten"
+  category: Rent
+
+- match:
+    recipient: "Schnaidt|Vermieter|Hausverwaltung"
+  category: Rent
+
+# ── Utilities ──────────────────────────────────────────────────────────────
+- match:
+    recipient: "Octopus Energy|eprimo|Netze BW|Stadtwerke|EnBW"
+  category: Utilities
+
+- match:
+    recipient: "Vodafone|Telekom|1&1|O2|Unitymedia|Deutsche Glasfaser"
+    purpose: "Internet|DSL|Festnetz"
+  category: Utilities
+
+# ── Groceries ──────────────────────────────────────────────────────────────
+- match:
+    recipient: "REWE|ALDI|EDEKA|LIDL|KAUFLAND|CAP MARKT|SPAR HOLZMANN|NETTO|NORMA|PENNY"
+  category: Groceries
+
+- match:
+    recipient: "DM-DROGERIE|VISA DM |dm drogerie"
+  category: Groceries
+
+# ── Bakery ─────────────────────────────────────────────────────────────────
+- match:
+    recipient: "TROELSCH|SEHNE BACKWAREN|BAECKEREI|BAECKERHAUS VEIT|KONDITOREI STEIN|CAFE BAECKER|BAECKER.KONDITOREI|BACKWAREN"
+  category: Bakery
+
+# ── Dining ─────────────────────────────────────────────────────────────────
+- match:
+    recipient: "EUREST|RESTAURANT|GASTHAUS|PIZZERIA|SUSHI|BURGERKING|MCDONALDS|SUBWAY|NORDSEE|BRENNERO|AC LANTERNA|WAGNER HUETTE|ZUM MOENCHBERGER"
+  category: Dining
+
+# ── Transport ──────────────────────────────────────────────────────────────
+- match:
+    recipient: "TUEV SUED|TÜV|AUTOWERKSTATT|TANKSTELLE|ARAL|SHELL|BP|ESSO|TOTAL|JET "
+  category: Transport
+
+- match:
+    recipient: "PARKSTER|PARKEN|PARKING"
+  category: Transport
+
+- match:
+    recipient: "DB FERNVERKEHR|Deutsche Bahn|FLIXBUS|VVS|MVG|KVV"
+  category: Transport
+
+# ── Health ─────────────────────────────────────────────────────────────────
+- match:
+    recipient: "APOTHEKE|Shop Apotheke|SCHUETZSCHE"
+  category: Health
+
+# ── Insurance ──────────────────────────────────────────────────────────────
+- match:
+    recipient: "Alte Leipziger|ALLIANZ|HUK|AXA|ERGO|Versicherung"
+  category: Insurance
+
+# ── Memberships ────────────────────────────────────────────────────────────
+- match:
+    recipient: "ADAC"
+  category: Memberships
+
+# ── Subscriptions ──────────────────────────────────────────────────────────
+- match:
+    recipient: "Drillisch|sim\\.de|goneo|Google Cloud|GOOGLE ONE|GOOGLE PLAY|Netflix|Spotify|Amazon Prime|AMAZON PAYMENTS"
+    purpose: "Prime|Abo|subscription|One|Cloud|sim\\.de"
+  category: Subscriptions
+
+- match:
+    recipient: "AMAZON PAYMENTS|AMAZON EU"
+  category: Shopping
+
+- match:
+    recipient: "PayPal"
+  category: Shopping
+
+# ── Travel ─────────────────────────────────────────────────────────────────
+- match:
+    recipient: "CAMPING|ADRIACAMPS|CAMPINGPLATZ|HOTEL|BOOKING\\.COM|AIRBNB|FERIENWOHNUNG|WILDPARK|TALSTATION|MPREIS"
+  category: Travel

@@ -1,0 +1,17 @@
+# FinTrack – example configuration
+# Copy this to config.yaml and adjust to your setup.
+# config.yaml is gitignored (machine-specific).
+
+ollama:
+  model: "llama3.2:3b"
+  base_url: "http://localhost:11434"
+
+anomaly_detection:
+  joint_account_threshold_eur: 200
+
+database:
+  path: "fintrack.db"
+
+web:
+  host: "0.0.0.0"
+  port: 8000

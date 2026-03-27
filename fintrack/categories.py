@@ -1,0 +1,30 @@
+"""FinTrack – predefined categories, sub-labels, and trip-tag helpers."""
+from __future__ import annotations
+
+CATEGORIES: list[str] = [
+    "Income",
+    "Rent",
+    "Utilities",
+    "Groceries",
+    "Bakery",
+    "Dining",
+    "Transport",
+    "Health",
+    "Insurance",
+    "Memberships",
+    "Subscriptions",
+    "Shopping",
+    "Travel",
+    "Taxes",
+    "Savings & Investments",
+    "Transfers",
+    "Other",
+]
+
+# Sub-labels per category (empty list = no sub-labels offered)
+SUB_LABELS: dict[str, list[str]] = {
+    "Income": ["Child Benefits", "Tax Refund"],
+    "Transfers": ["Household Allowance", "Own Account"],
+}
+
+CATEGORY_SET = set(CATEGORIES)

@@ -1,0 +1,233 @@
+"""FinTrack – CLI interface (Typer)."""
+from __future__ import annotations
+
+import logging
+from pathlib import Path
+from typing import Optional
+
+import typer
+from rich.console import Console
+from rich.table import Table
+
+from fintrack.categories import CATEGORIES, SUB_LABELS
+from fintrack.db import get_session, init_db
+from fintrack.models import Transaction
+from fintrack.pipeline import run_import
+from fintrack.rules import load_rules
+
+app = typer.Typer(help="FinTrack – local AI finance tracker")
+console = Console()
+
+logging.basicConfig(level=logging.WARNING)
+
+
+def _load_config(config_path: str = "config.yaml") -> dict:
+    try:
+        import yaml
+
+        with open(config_path, encoding="utf-8") as fh:
+            return yaml.safe_load(fh) or {}
+    except FileNotFoundError:
+        return {}
+
+
+def _setup(config_path: str = "config.yaml") -> dict:
+    cfg = _load_config(config_path)
+    db_path = cfg.get("database", {}).get("path", "fintrack.db")
+    init_db(db_path)
+    return cfg
+
+
+@app.command()
+def imp(
+    path: Path = typer.Argument(..., help="CSV file or directory to import"),
+    config: str = typer.Option("config.yaml", help="Config file path"),
+) -> None:
+    """Import transactions from an ING CSV file or directory."""
+    cfg = _setup(config)
+    ollama_cfg = cfg.get("ollama", {})
+    model = ollama_cfg.get("model", "llama3.2:3b")
+    base_url = ollama_cfg.get("base_url", "http://localhost:11434")
+    threshold = cfg.get("anomaly_detection", {}).get("joint_account_threshold_eur", 200.0)
+
+    rules = load_rules("rules.yaml")
+    files = list(path.glob("*.csv")) if path.is_dir() else [path]
+
+    total_imported = total_skipped = total_auto = total_llm = total_review = total_anomalies = 0
+
+    for csv_file in files:
+        console.print(f"[cyan]Importing[/cyan] {csv_file.name}...")
+        with get_session() as session:
+            result = run_import(
+                csv_file,
+                session,
+                rules,
+                model=model,
+                base_url=base_url,
+                anomaly_threshold=threshold,
+            )
+        total_imported += result.imported
+        total_skipped += result.skipped_duplicates
+        total_auto += result.auto_categorized
+        total_llm += result.llm_categorized
+        total_review += result.needs_review
+        total_anomalies += result.anomalies
+
+    console.print(
+        f"\n[green]✓[/green] {total_imported} imported · "
+        f"{total_skipped} already known (skipped) · "
+        f"[yellow]{total_review} waiting for review[/yellow] · "
+        f"[red]{total_anomalies} anomalies[/red]"
+    )
+
+
+@app.command()
+def review(config: str = typer.Option("config.yaml", help="Config file path")) -> None:
+    """Interactively review transactions needing categorization or flagged as anomalies."""
+    _setup(config)
+    session = get_session()
+
+    txs = (
+        session.query(Transaction)
+        .filter(
+            (Transaction.status == "needs_review") | (Transaction.is_anomaly == True)  # noqa: E712
+        )
+        .order_by(Transaction.date.desc())
+        .all()
+    )
+
+    if not txs:
+        console.print("[green]Keine offenen Buchungen. Alles erledigt![/green]")
+        return
+
+    console.print(f"[bold]{len(txs)} Buchungen zur Überprüfung[/bold]\n")
+
+    for tx in txs:
+        console.rule()
+        console.print(
+            f"[bold]{tx.date}[/bold]  {tx.recipient}  "
+            f"[{'red' if tx.amount < 0 else 'green'}]{tx.amount:+.2f} EUR[/]"
+        )
+        if tx.purpose:
+            console.print(f"  Zweck: {tx.purpose}")
+        if tx.is_anomaly:
+            console.print(f"  [red]⚠ Anomalie:[/red] {tx.anomaly_reason}")
+        console.print(f"  Aktuell: [yellow]{tx.category or '–'}[/yellow]")
+
+        for i, cat in enumerate(CATEGORIES, 1):
+            console.print(f"  {i:2}. {cat}")
+        console.print("   0. Überspringen")
+
+        choice = typer.prompt("Auswahl", default="0")
+        if choice == "0":
+            continue
+        try:
+            idx = int(choice) - 1
+            chosen = CATEGORIES[idx]
+        except (ValueError, IndexError):
+            console.print("[red]Ungültige Auswahl, übersprungen.[/red]")
+            continue
+
+        sub = None
+        if chosen in SUB_LABELS and SUB_LABELS[chosen]:
+            console.print(f"  Sub-labels für {chosen}:")
+            for i, sl in enumerate(SUB_LABELS[chosen], 1):
+                console.print(f"    {i}. {sl}")
+            console.print("    0. Kein Sub-label")
+            sub_choice = typer.prompt("Sub-label", default="0")
+            if sub_choice != "0":
+                try:
+                    sub = SUB_LABELS[chosen][int(sub_choice) - 1]
+                except (ValueError, IndexError):
+                    pass
+
+        tx.category = chosen
+        tx.sub_label = sub
+        tx.status = "manual_correction"
+        session.commit()
+        console.print(f"  [green]✓ Gespeichert: {chosen}[/green]")
+
+
+@app.command()
+def categorize(
+    id: int = typer.Argument(..., help="Transaction ID"),
+    category: str = typer.Argument(..., help="Category to assign"),
+    sub_label: Optional[str] = typer.Option(None, help="Sub-label"),
+    config: str = typer.Option("config.yaml", help="Config file path"),
+) -> None:
+    """Manually set the category for a specific transaction."""
+    _setup(config)
+    session = get_session()
+    tx = session.get(Transaction, id)
+    if not tx:
+        console.print(f"[red]Transaction {id} not found.[/red]")
+        raise typer.Exit(1)
+    if category not in CATEGORIES:
+        console.print(f"[red]Unknown category '{category}'. Valid: {', '.join(CATEGORIES)}[/red]")
+        raise typer.Exit(1)
+    tx.category = category
+    tx.sub_label = sub_label
+    tx.status = "manual_correction"
+    session.commit()
+    console.print(f"[green]✓[/green] Transaction {id} categorized as '{category}'.")
+
+
+@app.command()
+def report(
+    month: Optional[str] = typer.Option(None, help="Month as YYYY-MM (default: current)"),
+    config: str = typer.Option("config.yaml", help="Config file path"),
+) -> None:
+    """Print a spending summary by category for a given month."""
+    from datetime import date as _date
+
+    _setup(config)
+    session = get_session()
+
+    if month:
+        year, m = map(int, month.split("-"))
+    else:
+        today = _date.today()
+        year, m = today.year, today.month
+
+    from sqlalchemy import extract, func
+
+    rows = (
+        session.query(Transaction.category, func.count(), func.sum(Transaction.amount))
+        .filter(
+            extract("year", Transaction.date) == year,
+            extract("month", Transaction.date) == m,
+            Transaction.amount < 0,
+            Transaction.category.isnot(None),
+        )
+        .group_by(Transaction.category)
+        .order_by(func.sum(Transaction.amount))
+        .all()
+    )
+
+    table = Table(title=f"Bericht {year}-{m:02d}")
+    table.add_column("Kategorie")
+    table.add_column("Buchungen", justify="right")
+    table.add_column("Summe (€)", justify="right")
+
+    for cat, count, total in rows:
+        table.add_row(cat, str(count), f"{total:.2f}")
+
+    console.print(table)
+
+
+@app.command()
+def serve(
+    host: str = typer.Option("0.0.0.0", help="Bind host"),
+    port: int = typer.Option(8000, help="Port"),
+    config: str = typer.Option("config.yaml", help="Config file path"),
+) -> None:
+    """Start the Web UI server."""
+    import uvicorn
+
+    _setup(config)
+    console.print(f"[cyan]FinTrack Web UI[/cyan] → http://{host}:{port}")
+    uvicorn.run("fintrack.web.app:app", host=host, port=port, reload=False)
+
+
+if __name__ == "__main__":
+    app()

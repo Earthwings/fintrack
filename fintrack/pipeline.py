@@ -1,0 +1,125 @@
+"""FinTrack – import pipeline (Phases 1–5)."""
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass
+from pathlib import Path
+
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from fintrack.anomaly import detect_anomaly
+from fintrack.llm import llm_categorize
+from fintrack.models import Transaction
+from fintrack.parser import RawTransaction, parse_ing_csv
+from fintrack.rules import Rule, apply_rules
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass
+class ImportResult:
+    imported: int = 0
+    skipped_duplicates: int = 0
+    auto_categorized: int = 0
+    llm_categorized: int = 0
+    needs_review: int = 0
+    anomalies: int = 0
+
+
+def run_import(
+    filepath: str | Path,
+    session: Session,
+    rules: list[Rule],
+    model: str = "llama3.2:3b",
+    base_url: str = "http://localhost:11434",
+    anomaly_threshold: float = 200.0,
+) -> ImportResult:
+    """Run the full 5-phase pipeline on a single CSV file."""
+    result = ImportResult()
+    filepath = Path(filepath)
+
+    # Phase 1: Ingestion
+    raw_txs: list[RawTransaction] = parse_ing_csv(filepath)
+
+    new_txs: list[Transaction] = []
+    for raw in raw_txs:
+        tx = Transaction(
+            date=raw.date,
+            recipient=raw.recipient,
+            purpose=raw.purpose,
+            raw_purpose=raw.raw_purpose,
+            amount=raw.amount,
+            currency=raw.currency,
+            account_type=raw.account_type,
+            source_file=raw.source_file,
+        )
+        try:
+            session.add(tx)
+            session.flush()  # get the id assigned, check unique constraint
+            new_txs.append(tx)
+            result.imported += 1
+        except IntegrityError:
+            session.rollback()  # rollback savepoint
+            result.skipped_duplicates += 1
+            logger.debug("Duplicate skipped: %s %s %s", raw.date, raw.recipient, raw.amount)
+
+    # Phase 2: Deterministic rules
+    for tx in new_txs:
+        match = apply_rules(tx.recipient, tx.purpose, rules)
+        if match:
+            tx.category, tx.sub_label = match
+            tx.status = "auto_categorized"
+            result.auto_categorized += 1
+
+    # Phase 3: LLM for remaining
+    unmatched = [tx for tx in new_txs if tx.status != "auto_categorized"]
+    for tx in unmatched:
+        category = llm_categorize(
+            tx.recipient,
+            tx.purpose,
+            tx.raw_purpose or "",
+            session,
+            model=model,
+            base_url=base_url,
+        )
+        if category:
+            tx.category = category
+            tx.status = "llm_categorized"
+            result.llm_categorized += 1
+        else:
+            tx.category = None
+            tx.status = "needs_review"
+            result.needs_review += 1
+
+    # Phase 4: Anomaly detection (all new txs with a category)
+    for tx in new_txs:
+        if tx.category is None:
+            continue
+        is_anomaly, reason = detect_anomaly(
+            tx,
+            session,
+            threshold_eur=anomaly_threshold,
+            model=model,
+            base_url=base_url,
+        )
+        if is_anomaly:
+            tx.is_anomaly = True
+            tx.anomaly_reason = reason
+            result.anomalies += 1
+            if tx.status == "auto_categorized":
+                # Flag for review even if deterministically categorized
+                tx.status = "needs_review"
+
+    # Phase 5: Persist
+    session.commit()
+    logger.info(
+        "Import done: %d imported, %d duplicates, %d auto, %d llm, %d review, %d anomalies",
+        result.imported,
+        result.skipped_duplicates,
+        result.auto_categorized,
+        result.llm_categorized,
+        result.needs_review,
+        result.anomalies,
+    )
+    return result
