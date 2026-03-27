@@ -1,4 +1,5 @@
 """FinTrack – predefined categories, sub-labels, and trip-tag helpers."""
+
 from __future__ import annotations
 
 CATEGORIES: list[str] = [

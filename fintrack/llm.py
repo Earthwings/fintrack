@@ -1,4 +1,5 @@
 """FinTrack – LLM categorization via Ollama (RAG + few-shot)."""
+
 from __future__ import annotations
 
 import logging
@@ -24,9 +25,7 @@ Rules:
 - Do not explain your reasoning.
 - Do not add punctuation or quotes.
 - If unsure, respond with: Other
-""".format(
-    categories="\n".join(f"- {c}" for c in CATEGORIES)
-)
+""".format(categories="\n".join(f"- {c}" for c in CATEGORIES))
 
 
 def _build_prompt(recipient: str, purpose: str, examples: list[Transaction]) -> str:

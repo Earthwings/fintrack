@@ -1,4 +1,5 @@
 """FinTrack – CLI interface (Typer)."""
+
 from __future__ import annotations
 
 import logging

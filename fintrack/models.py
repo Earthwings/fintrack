@@ -1,4 +1,5 @@
 """FinTrack – database models."""
+
 from __future__ import annotations
 
 from datetime import date, datetime
@@ -36,9 +37,7 @@ class Transaction(Base):
         String, nullable=False, default="needs_review"
     )  # auto_categorized | llm_categorized | manual_correction | needs_review
 
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime, nullable=False, default=datetime.utcnow
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
 
     __table_args__ = (
         UniqueConstraint("date", "recipient", "amount", "account_type", name="uq_transaction"),

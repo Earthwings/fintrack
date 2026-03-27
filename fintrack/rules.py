@@ -15,6 +15,7 @@ Example rules.yaml:
       recipient: "TROELSCH|SEHNE BACKWAREN|BAECKEREI|BAECKERHAUS|KONDITOREI"
     category: Bakery
 """
+
 from __future__ import annotations
 
 import re
@@ -53,9 +54,7 @@ def load_rules(rules_path: str | Path = "rules.yaml") -> list[Rule]:
         recipient_pat = (
             re.compile(match["recipient"], re.IGNORECASE) if "recipient" in match else None
         )
-        purpose_pat = (
-            re.compile(match["purpose"], re.IGNORECASE) if "purpose" in match else None
-        )
+        purpose_pat = re.compile(match["purpose"], re.IGNORECASE) if "purpose" in match else None
 
         rules.append(
             Rule(

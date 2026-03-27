@@ -1,4 +1,5 @@
 """FinTrack – import pipeline (Phases 1–5)."""
+
 from __future__ import annotations
 
 import logging
@@ -74,42 +75,79 @@ def run_import(
 
     # Phase 3: LLM for remaining
     unmatched = [tx for tx in new_txs if tx.status != "auto_categorized"]
-    for tx in unmatched:
-        category = llm_categorize(
-            tx.recipient,
-            tx.purpose,
-            tx.raw_purpose or "",
-            session,
-            model=model,
-            base_url=base_url,
+    if unmatched:
+        from rich.progress import (
+            BarColumn,
+            Progress,
+            SpinnerColumn,
+            TextColumn,
+            TimeRemainingColumn,
         )
-        if category:
-            tx.category = category
-            tx.status = "llm_categorized"
-            result.llm_categorized += 1
-        else:
-            tx.category = None
-            tx.status = "needs_review"
-            result.needs_review += 1
+
+        with Progress(
+            SpinnerColumn(),
+            TextColumn("[progress.description]{task.description}"),
+            BarColumn(),
+            TextColumn("[progress.percentage]{task.percentage:>3.0f}%"),
+            TimeRemainingColumn(),
+            console=None,
+        ) as progress:
+            task_llm = progress.add_task("[cyan]KI Kategorisierung", total=len(unmatched))
+            for tx in unmatched:
+                category = llm_categorize(
+                    tx.recipient,
+                    tx.purpose,
+                    tx.raw_purpose or "",
+                    session,
+                    model=model,
+                    base_url=base_url,
+                )
+                if category:
+                    tx.category = category
+                    tx.status = "llm_categorized"
+                    result.llm_categorized += 1
+                else:
+                    tx.category = None
+                    tx.status = "needs_review"
+                    result.needs_review += 1
+                progress.advance(task_llm)
 
     # Phase 4: Anomaly detection (all new txs with a category)
-    for tx in new_txs:
-        if tx.category is None:
-            continue
-        is_anomaly, reason = detect_anomaly(
-            tx,
-            session,
-            threshold_eur=anomaly_threshold,
-            model=model,
-            base_url=base_url,
+    valid_txs = [tx for tx in new_txs if tx.category is not None]
+    if valid_txs:
+        from rich.progress import (
+            BarColumn,
+            Progress,
+            SpinnerColumn,
+            TextColumn,
+            TimeRemainingColumn,
         )
-        if is_anomaly:
-            tx.is_anomaly = True
-            tx.anomaly_reason = reason
-            result.anomalies += 1
-            if tx.status == "auto_categorized":
-                # Flag for review even if deterministically categorized
-                tx.status = "needs_review"
+
+        with Progress(
+            SpinnerColumn(),
+            TextColumn("[progress.description]{task.description}"),
+            BarColumn(),
+            TextColumn("[progress.percentage]{task.percentage:>3.0f}%"),
+            TimeRemainingColumn(),
+            console=None,
+        ) as progress:
+            task_anom = progress.add_task("[yellow]Anomalie-Erkennung", total=len(valid_txs))
+            for tx in valid_txs:
+                is_anomaly, reason = detect_anomaly(
+                    tx,
+                    session,
+                    threshold_eur=anomaly_threshold,
+                    model=model,
+                    base_url=base_url,
+                )
+                if is_anomaly:
+                    tx.is_anomaly = True
+                    tx.anomaly_reason = reason
+                    result.anomalies += 1
+                    if tx.status == "auto_categorized":
+                        # Flag for review even if deterministically categorized
+                        tx.status = "needs_review"
+                progress.advance(task_anom)
 
     # Phase 5: Persist
     session.commit()

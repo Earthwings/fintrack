@@ -1,4 +1,5 @@
 """FinTrack – database connection and session management."""
+
 from __future__ import annotations
 
 from pathlib import Path

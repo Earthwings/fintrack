@@ -1,4 +1,5 @@
 """FinTrack – FastAPI web application."""
+
 from __future__ import annotations
 
 from datetime import date
@@ -27,6 +28,7 @@ app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="stat
 # Helpers
 # ------------------------------------------------------------------
 
+
 def _current_ym() -> tuple[int, int]:
     today = date.today()
     return today.year, today.month
@@ -46,6 +48,7 @@ def _review_count(session) -> int:
 # ------------------------------------------------------------------
 # Routes
 # ------------------------------------------------------------------
+
 
 @app.get("/", response_class=HTMLResponse)
 async def dashboard(request: Request):
@@ -67,9 +70,7 @@ async def dashboard(request: Request):
     )
 
     chart_data = [
-        {"category": cat or "Other", "amount": abs(float(total))}
-        for cat, total in rows
-        if total
+        {"category": cat or "Other", "amount": abs(float(total))} for cat, total in rows if total
     ]
     total_spending = sum(d["amount"] for d in chart_data)
     review_count = _review_count(session)

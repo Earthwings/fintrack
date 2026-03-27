@@ -12,6 +12,7 @@ Delimiter: ;
 Amount format: German locale (1.234,56 → 1234.56)
 Date format: DD.MM.YYYY
 """
+
 from __future__ import annotations
 
 import csv
