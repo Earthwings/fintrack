@@ -166,3 +166,9 @@
 - match:
     recipient: "DM-DROGERIE|VISA DM |dm drogerie|MUELLER"
   category: Drugstore
+
+# ── Other ──────────────────────────────────────────────────────────────────
+- match:
+    recipient: "ING|VISA"
+    purpose: "ENTGELT"
+  category: Other
