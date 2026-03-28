@@ -67,7 +67,12 @@ def _review_count(session) -> int:
 
 
 @app.get("/", response_class=HTMLResponse)
-async def dashboard(request: Request, year: Optional[int] = None, month: Optional[int] = None):
+async def dashboard(
+    request: Request,
+    year: Optional[int] = None,
+    month: Optional[int] = None,
+    show_transfers: bool = False,
+):
     session = get_session()
     ty, tm = _current_ym()
     year = year or ty
@@ -80,17 +85,17 @@ async def dashboard(request: Request, year: Optional[int] = None, month: Optiona
     next_year = year if month < 12 else year + 1
 
     # Spending by category this month
-    txs = (
-        session.query(Transaction)
-        .filter(
-            extract("year", Transaction.date) == year,
-            extract("month", Transaction.date) == month,
-            Transaction.amount < 0,
-            Transaction.category.isnot(None),
-        )
-        .order_by(Transaction.date.desc())
-        .all()
+    q = session.query(Transaction).filter(
+        extract("year", Transaction.date) == year,
+        extract("month", Transaction.date) == month,
+        Transaction.amount < 0,
+        Transaction.category.isnot(None),
     )
+
+    if not show_transfers:
+        q = q.filter(Transaction.category != "Transfers")
+
+    txs = q.order_by(Transaction.date.desc()).all()
 
     from collections import defaultdict
 
@@ -129,6 +134,7 @@ async def dashboard(request: Request, year: Optional[int] = None, month: Optiona
             "prev_month": prev_month,
             "next_year": next_year,
             "next_month": next_month,
+            "show_transfers": show_transfers,
         },
     )
 
@@ -267,7 +273,12 @@ async def edit_page(request: Request, tx_id: int):
 
 
 @app.get("/trends", response_class=HTMLResponse)
-async def trends_page(request: Request, category: Optional[str] = None, period: str = "12m"):
+async def trends_page(
+    request: Request,
+    category: Optional[str] = None,
+    period: str = "12m",
+    show_transfers: bool = False,
+):
     import json
     from datetime import date
 
@@ -306,6 +317,8 @@ async def trends_page(request: Request, category: Optional[str] = None, period: 
 
     if category:
         q = q.filter(Transaction.category == category)
+    elif not show_transfers:
+        q = q.filter(Transaction.category != "Transfers")
 
     rows = q.group_by("year", "month").order_by("year", "month").all()
 
@@ -344,6 +357,7 @@ async def trends_page(request: Request, category: Optional[str] = None, period: 
             "chart_color": color,
             "chart_icon": icon,
             "review_count": review_count,
+            "show_transfers": show_transfers,
         },
     )
 
