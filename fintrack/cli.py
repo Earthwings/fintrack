@@ -235,6 +235,7 @@ def serve(
         port=port,
         reload=reload,
         reload_dirs=[str(base_dir)] if reload else None,
+        reload_excludes=[".venv", ".git", "*.db", "__pycache__"],
     )
 
 
