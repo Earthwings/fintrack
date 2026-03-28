@@ -30,26 +30,62 @@
   <button type="submit" class="btn btn-secondary">Filtern</button>
 </form>
 
-<div class="tx-list">
-  {% for tx in transactions %}
-  <div class="tx-row {% if tx.is_anomaly %}anomaly-row{% endif %}">
-    <span class="tx-date-sm">{{ tx.date.strftime('%d.%m') }}</span>
-    <div class="tx-details">
-      <div class="tx-recipient-sm">{{ tx.recipient[:35] }}</div>
-      {% if tx.purpose %}
-      <div class="tx-purpose-sm">{{ tx.purpose[:50] }}</div>
-      {% endif %}
+<form id="bulk-form" action="/transactions/bulk-tag" method="post">
+  <input type="hidden" name="redirect_url" value="{{ request.url }}">
+  <div class="tx-list">
+    {% for tx in transactions %}
+    <div class="tx-row {% if tx.is_anomaly %}anomaly-row{% endif %}">
+      <input type="checkbox" name="tx_ids" value="{{ tx.id }}" class="tx-checkbox" onchange="updateSelection()">
+      <span class="tx-date-sm">{{ tx.date.strftime('%d.%m') }}</span>
+      <div class="tx-details">
+        <div class="tx-recipient-sm">{{ tx.recipient[:35] }}</div>
+        {% if tx.purpose %}
+        <div class="tx-purpose-sm">{{ tx.purpose[:50] }}</div>
+        {% endif %}
+      </div>
+      <span class="tx-cat-badge">{{ tx.category | t if tx.category else '–' }}</span>
+      <span class="tx-amount {% if tx.amount < 0 %}negative{% else %}positive{% endif %}">
+        {{ "%+.2f"|format(tx.amount) }} €
+      </span>
+      <a href="/edit/{{ tx.id }}" class="edit-link">✏</a>
     </div>
-    <span class="tx-cat-badge">{{ tx.category | t if tx.category else '–' }}</span>
-    <span class="tx-amount {% if tx.amount < 0 %}negative{% else %}positive{% endif %}">
-      {{ "%+.2f"|format(tx.amount) }} €
-    </span>
-    <a href="/edit/{{ tx.id }}" class="edit-link">✏</a>
+    {% else %}
+    <p class="empty">Keine Buchungen gefunden.</p>
+    {% endfor %}
   </div>
-  {% else %}
-  <p class="empty">Keine Buchungen gefunden.</p>
-  {% endfor %}
+</form>
+
+<div id="bulk-bar" class="bulk-actions-bar" style="display: none;">
+  <div class="bulk-info">
+    <span id="selected-count">0</span> ausgewählt
+  </div>
+  <div class="bulk-inputs">
+    <input type="text" name="trip_tag" form="bulk-form" placeholder="Urlaubs-Tag (z.B. Island 2024)" class="input-text-sm" required>
+    <button type="submit" form="bulk-form" class="btn btn-primary btn-sm">Tag anwenden</button>
+    <button type="button" onclick="clearSelection()" class="btn btn-secondary btn-sm">Abbrechen</button>
+  </div>
 </div>
+
+<script>
+function updateSelection() {
+  const checkboxes = document.querySelectorAll('.tx-checkbox:checked');
+  const bar = document.getElementById('bulk-bar');
+  const countSpan = document.getElementById('selected-count');
+  
+  if (checkboxes.length > 0) {
+    bar.style.display = 'flex';
+    countSpan.textContent = checkboxes.length;
+  } else {
+    bar.style.display = 'none';
+  }
+}
+
+function clearSelection() {
+  const checkboxes = document.querySelectorAll('.tx-checkbox');
+  checkboxes.forEach(cb => cb.checked = false);
+  updateSelection();
+}
+</script>
 
 {% if total > page_size %}
 <div class="pagination">

@@ -177,7 +177,7 @@ nav { display: flex; gap: 0.25rem; flex-wrap: wrap; }
 .tx-list { display: flex; flex-direction: column; gap: 0.4rem; }
 .tx-row {
   display: grid;
-  grid-template-columns: 3rem 1fr auto auto 1.5rem;
+  grid-template-columns: 2rem 3rem 1fr auto auto 1.5rem;
   align-items: center;
   gap: 0.4rem;
   background: var(--surface);
@@ -280,3 +280,50 @@ nav { display: flex; gap: 0.25rem; flex-wrap: wrap; }
 /* ── Misc ── */
 .empty, .empty-state { text-align: center; color: var(--text-muted); padding: 2rem; }
 .empty-state p { font-size: 1.5rem; margin-bottom: 1rem; }
+
+/* ── Bulk Actions ── */
+.bulk-actions-bar {
+  position: fixed;
+  bottom: 1.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 2rem);
+  max-width: 580px;
+  background: var(--surface2);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  padding: 0.75rem 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+  z-index: 1000;
+  animation: slideUp 0.3s ease;
+}
+
+@keyframes slideUp {
+  from { transform: translate(-50%, 100%); opacity: 0; }
+  to { transform: translate(-50%, 0); opacity: 1; }
+}
+
+.bulk-info { font-size: 0.9rem; font-weight: 500; }
+.bulk-inputs { display: flex; gap: 0.5rem; align-items: center; }
+.input-text-sm {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  padding: 0.4rem 0.6rem;
+  font-size: 0.85rem;
+  width: 180px;
+}
+.btn-sm { padding: 0.4rem 0.8rem; font-size: 0.82rem; }
+
+.tx-checkbox {
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 4px;
+  cursor: pointer;
+  accent-color: var(--accent);
+}
