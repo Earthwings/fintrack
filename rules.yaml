@@ -49,12 +49,12 @@
   category: Utilities
 
 - match:
-    recipient: "Stadt Renningen|STADTVERWALTUNG RENNINGEN"
-    purpose: "WASSER|ABWASSER"
+    recipient: "Landkreis B.blingen|Landratsamt|Müllgebühren|Abfall"
   category: Utilities
 
 - match:
-    recipient: "Landkreis B.blingen"
+    recipient: "Stadt Renningen|STADTVERWALTUNG RENNINGEN"
+    purpose: "WASSER|ABWASSER|Vorgangs"
   category: Utilities
 
 # ── Groceries ──────────────────────────────────────────────────────────────
