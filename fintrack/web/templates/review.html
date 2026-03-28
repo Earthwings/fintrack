@@ -53,7 +53,7 @@
         </select>
       </div>
 
-      <div class="form-row" id="trip-row-{{ tx.id }}" style="display:none">
+      <div class="form-row" id="trip-row-{{ tx.id }}">
         <label for="trip-{{ tx.id }}">Trip-Tag</label>
         <input id="trip-{{ tx.id }}" name="trip_tag" type="text"
                value="{{ tx.trip_tag or '' }}"
@@ -92,9 +92,6 @@ function updateSubLabel(select, txId) {
   } else {
     subRow.style.display = 'none';
   }
-
-  // Trip tag only for Travel
-  tripRow.style.display = cat === 'Travel' ? '' : 'none';
 }
 
 // Init existing selections on page load

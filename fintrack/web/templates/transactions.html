@@ -44,7 +44,7 @@
     <span class="tx-amount {% if tx.amount < 0 %}negative{% else %}positive{% endif %}">
       {{ "%+.2f"|format(tx.amount) }} €
     </span>
-    <a href="/review" class="edit-link">✏</a>
+    <a href="/edit/{{ tx.id }}" class="edit-link">✏</a>
   </div>
   {% else %}
   <p class="empty">Keine Buchungen gefunden.</p>

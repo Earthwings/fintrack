@@ -225,6 +225,35 @@ async def categorize(
     return RedirectResponse(redirect_to, status_code=303)
 
 
+@app.get("/edit/{tx_id}", response_class=HTMLResponse)
+async def edit_page(request: Request, tx_id: int):
+    session = get_session()
+    tx = session.get(Transaction, tx_id)
+    trip_tags = [
+        r[0]
+        for r in session.query(Transaction.trip_tag)
+        .filter(Transaction.trip_tag.isnot(None))
+        .distinct()
+        .all()
+    ]
+    review_count = _review_count(session)
+    session.close()
+
+    return templates.TemplateResponse(
+        request=request,
+        name="review.html",
+        context={
+            "request": request,
+            "transactions": [tx] if tx else [],
+            "categories": CATEGORIES,
+            "sub_labels": SUB_LABELS,
+            "trip_tags": trip_tags,
+            "translations": TRANSLATIONS,
+            "review_count": review_count,
+        },
+    )
+
+
 @app.get("/report/{year}/{month}", response_class=HTMLResponse)
 async def monthly_report(request: Request, year: int, month: int):
     session = get_session()
