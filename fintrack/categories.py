@@ -7,6 +7,7 @@ CATEGORIES: list[str] = [
     "Rent",
     "Utilities",
     "Groceries",
+    "Drugstore",
     "Bakery",
     "Dining",
     "Transport",
