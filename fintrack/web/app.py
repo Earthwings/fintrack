@@ -6,6 +6,10 @@ from datetime import date
 from pathlib import Path
 from typing import Optional
 
+# ------------------------------------------------------------------
+# Setup / App Init
+# ------------------------------------------------------------------
+import yaml
 from fastapi import FastAPI, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -13,11 +17,19 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy import extract, func
 
 from fintrack.categories import CATEGORIES, SUB_LABELS
-from fintrack.db import get_session
+from fintrack.db import get_session, init_db
 from fintrack.i18n import TRANSLATIONS, get_color, get_icon, translate
 from fintrack.models import Transaction
 from fintrack.pipeline import run_import
 from fintrack.rules import load_rules
+
+try:
+    with open("config.yaml", encoding="utf-8") as fh:
+        _db_path = (yaml.safe_load(fh) or {}).get("database", {}).get("path", "fintrack.db")
+except FileNotFoundError:
+    _db_path = "fintrack.db"
+
+init_db(_db_path)
 
 BASE_DIR = Path(__file__).parent
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
@@ -249,6 +261,64 @@ async def edit_page(request: Request, tx_id: int):
             "sub_labels": SUB_LABELS,
             "trip_tags": trip_tags,
             "translations": TRANSLATIONS,
+            "review_count": review_count,
+        },
+    )
+
+
+@app.get("/trends", response_class=HTMLResponse)
+async def trends_page(request: Request, category: Optional[str] = None):
+    import json
+    from datetime import date
+
+    from dateutil.relativedelta import relativedelta
+
+    session = get_session()
+
+    today = date.today()
+    start_date = (today - relativedelta(months=11)).replace(day=1)
+
+    q = session.query(
+        extract("year", Transaction.date).label("year"),
+        extract("month", Transaction.date).label("month"),
+        func.sum(Transaction.amount).label("total"),
+    ).filter(Transaction.date >= start_date, Transaction.date <= today, Transaction.amount < 0)
+
+    if category:
+        q = q.filter(Transaction.category == category)
+
+    rows = q.group_by("year", "month").order_by("year", "month").all()
+
+    data_points = []
+    labels = []
+
+    curr = start_date
+    row_dict = {(int(r.year), int(r.month)): abs(float(r.total)) for r in rows}
+
+    while curr <= today:
+        y, m = curr.year, curr.month
+        val = row_dict.get((y, m), 0.0)
+        labels.append(f"{y}-{m:02d}")
+        data_points.append(val)
+        curr += relativedelta(months=1)
+
+    review_count = _review_count(session)
+    session.close()
+
+    color = get_color(category) if category else "var(--accent)"
+    icon = get_icon(category) if category else "📈"
+
+    return templates.TemplateResponse(
+        request=request,
+        name="trends.html",
+        context={
+            "request": request,
+            "categories": CATEGORIES,
+            "selected_category": category,
+            "labels": json.dumps(labels),
+            "data_points": json.dumps(data_points),
+            "chart_color": color,
+            "chart_icon": icon,
             "review_count": review_count,
         },
     )
