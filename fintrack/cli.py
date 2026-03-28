@@ -228,7 +228,13 @@ def serve(
 
     _setup(config)
     console.print(f"[cyan]FinTrack Web UI[/cyan] → http://{host}:{port}")
-    uvicorn.run("fintrack.web.app:app", host=host, port=port, reload=reload)
+    uvicorn.run(
+        "fintrack.web.app:app",
+        host=host,
+        port=port,
+        reload=reload,
+        reload_dirs=["fintrack"] if reload else None,
+    )
 
 
 @app.command(name="apply-rules")
