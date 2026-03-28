@@ -15,6 +15,12 @@
 
 - match:
     recipient: "Finanzamt"
+    purpose: "ERSTATT|Erstattung"
+  category: Income
+  sub_label: "Tax Refund"
+
+- match:
+    recipient: "Finanzamt"
   category: Taxes
 
 - match:
