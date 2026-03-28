@@ -65,7 +65,7 @@
 
 # ── Groceries ──────────────────────────────────────────────────────────────
 - match:
-    recipient: "REWE|ALDI|EDEKA|LIDL|KAUFLAND|CAP MARKT|SPAR HOLZMANN|NETTO|NORMA|PENNY|S\\. Digits Payment"
+    recipient: "REWE|ALDI|EDEKA|LIDL|KAUFLAND|CAP MARKT|SPAR HOLZMANN|NETTO|NORMA|PENNY|S\\. Digits Payment|FRISCHEMAERKTE KAROW"
   category: Groceries
 
 
@@ -99,8 +99,12 @@
   category: Childcare
 
 - match:
-    recipient: "Stadt Renningen|STADTVERWALTUNG RENNINGEN"
-    purpose: "TAKKI|VOE|MUSIKSCHUL"
+    recipient: "Stadt Renningen|STADTVERWALTUNG RENNINGEN|STADTVERWALTUNG SCHORN"
+    purpose: "TAKKI|VOE|MUSIKSCHUL|FORSCHERFAB"
+  category: Childcare
+
+- match:
+    recipient: "KAUFFMANN"
   category: Childcare
 
 # ── Health ─────────────────────────────────────────────────────────────────
@@ -125,7 +129,7 @@
 
 # ── Clothing ───────────────────────────────────────────────────────────────
 - match:
-    recipient: "FLAUSCHI UND FLECKI|SCHUHE|KLEIDUNG|H&M|ZARA|C&A|PRIMARK|DEICHMANN"
+    recipient: "FLAUSCHI UND FLECKI|SCHUHE|KLEIDUNG|H&M|ZARA|C&A|PRIMARK|DEICHMANN|ERNSTING S FAMILY"
   category: Clothing
 
 # ── Memberships ────────────────────────────────────────────────────────────
@@ -171,6 +175,16 @@
 - match:
     recipient: "DM-DROGERIE|VISA DM |dm drogerie|MUELLER"
   category: Drugstore
+
+# ── Leisure ────────────────────────────────────────────────────────────────
+- match:
+    recipient: "DECATHLON|KAUF MICH|RADHAUS RENNINGEN"
+  category: Leisure
+
+# ── Home & Garden ──────────────────────────────────────────────────────────
+- match:
+    recipient: "IKEA|DEHNER|VerGeo|Frank Trautwein|Marohn.*Binder"
+  category: "Home & Garden"
 
 # ── Other ──────────────────────────────────────────────────────────────────
 - match:

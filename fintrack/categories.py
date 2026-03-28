@@ -27,6 +27,8 @@ CATEGORIES: list[str] = [
     "Personal Care",
     "Transfers",
     "Cash",
+    "Leisure",
+    "Home & Garden",
     "Other",
 ]
 
