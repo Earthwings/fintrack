@@ -53,6 +53,10 @@
     purpose: "WASSER|ABWASSER"
   category: Utilities
 
+- match:
+    recipient: "Landkreis B.blingen"
+  category: Utilities
+
 # ── Groceries ──────────────────────────────────────────────────────────────
 - match:
     recipient: "REWE|ALDI|EDEKA|LIDL|KAUFLAND|CAP MARKT|SPAR HOLZMANN|NETTO|NORMA|PENNY|S\\. Digits Payment"
@@ -72,7 +76,7 @@
 
 # ── Transport ──────────────────────────────────────────────────────────────
 - match:
-    recipient: "TUEV SUED|TÜV|AUTOWERKSTATT|TANKSTELLE|ARAL|SHELL|BP|ESSO|TOTAL|JET "
+    recipient: "TUEV SUED|TÜV|AUTOWERKSTATT|TANKSTELLE|ARAL|SHELL|BP|ESSO|TOTAL|JET |A\\.T\\.U"
   category: Transport
 
 - match:
@@ -115,7 +119,7 @@
 
 # ── Memberships ────────────────────────────────────────────────────────────
 - match:
-    recipient: "ADAC"
+    recipient: "ADAC|Sportverein"
   category: Memberships
 
 # ── Subscriptions ──────────────────────────────────────────────────────────
@@ -154,5 +158,5 @@
 
 # ── Drugstore ────────────────────────────────────────────────────────────
 - match:
-    recipient: "DM-DROGERIE|VISA DM |dm drogerie"
+    recipient: "DM-DROGERIE|VISA DM |dm drogerie|MUELLER"
   category: Drugstore
