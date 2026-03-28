@@ -14,7 +14,7 @@ from sqlalchemy import extract, func
 
 from fintrack.categories import CATEGORIES, SUB_LABELS
 from fintrack.db import get_session
-from fintrack.i18n import TRANSLATIONS, translate
+from fintrack.i18n import TRANSLATIONS, get_color, get_icon, translate
 from fintrack.models import Transaction
 from fintrack.pipeline import run_import
 from fintrack.rules import load_rules
@@ -22,6 +22,8 @@ from fintrack.rules import load_rules
 BASE_DIR = Path(__file__).parent
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 templates.env.filters["t"] = translate
+templates.env.filters["icon"] = get_icon
+templates.env.filters["color"] = get_color
 
 app = FastAPI(title="FinTrack")
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")

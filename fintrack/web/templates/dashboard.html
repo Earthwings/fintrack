@@ -24,9 +24,9 @@
     <div class="bar-chart">
       {% for item in chart_data %}
       <div class="bar-row">
-        <span class="bar-label">{{ item.category | t }}</span>
+        <span class="bar-label">{{ item.category | icon }} {{ item.category | t }}</span>
         <div class="bar-track">
-          <div class="bar-fill" style="width: {{ (item.amount / max_val * 100) | round | int }}%"></div>
+          <div class="bar-fill" style="width: {{ (item.amount / max_val * 100) | round | int }}%; background-color: {{ item.category | color }}"></div>
         </div>
         <span class="bar-value">{{ "%.0f"|format(item.amount) }} €</span>
       </div>
