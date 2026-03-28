@@ -17,6 +17,11 @@
     recipient: "Finanzamt"
   category: Taxes
 
+- match:
+    recipient: "Stadt Renningen|STADTVERWALTUNG RENNINGEN"
+    purpose: "GRUNDST\\.B"
+  category: Taxes
+
 # ── Transfers ──────────────────────────────────────────────────────────────
 - match:
     recipient: "Dennis Nienhueser|Dennis Nienhu.ser|Dr\\. Miriam|Nienhueser, Dr\\., Miriam|NIENHUESER"
@@ -46,6 +51,11 @@
 - match:
     recipient: "Vodafone|Telekom|1&1|O2|Unitymedia|Deutsche Glasfaser"
     purpose: "Internet|DSL|Festnetz"
+  category: Utilities
+
+- match:
+    recipient: "Stadt Renningen|STADTVERWALTUNG RENNINGEN"
+    purpose: "WASSER|ABWASSER"
   category: Utilities
 
 # ── Groceries ──────────────────────────────────────────────────────────────
@@ -81,6 +91,11 @@
 # ── Childcare ──────────────────────────────────────────────────────────────
 - match:
     recipient: "Kruemelkiste|Kinderbetreuung|KITA"
+  category: Childcare
+
+- match:
+    recipient: "Stadt Renningen|STADTVERWALTUNG RENNINGEN"
+    purpose: "TAKKI|VOE|MUSIKSCHUL"
   category: Childcare
 
 # ── Health ─────────────────────────────────────────────────────────────────
