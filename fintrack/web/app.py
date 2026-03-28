@@ -68,22 +68,37 @@ async def dashboard(request: Request, year: Optional[int] = None, month: Optiona
     next_year = year if month < 12 else year + 1
 
     # Spending by category this month
-    rows = (
-        session.query(Transaction.category, func.sum(Transaction.amount))
+    txs = (
+        session.query(Transaction)
         .filter(
             extract("year", Transaction.date) == year,
             extract("month", Transaction.date) == month,
             Transaction.amount < 0,
             Transaction.category.isnot(None),
         )
-        .group_by(Transaction.category)
-        .order_by(func.sum(Transaction.amount))
+        .order_by(Transaction.date.desc())
         .all()
     )
 
+    from collections import defaultdict
+
+    cat_txs = defaultdict(list)
+    cat_sums = defaultdict(float)
+    for tx in txs:
+        cat = tx.category or "Other"
+        cat_sums[cat] += abs(tx.amount)
+        cat_txs[cat].append(
+            {
+                "date": tx.date.strftime("%d.%m"),
+                "recipient": tx.recipient[:25] + ("..." if len(tx.recipient) > 25 else ""),
+                "amount": abs(tx.amount),
+            }
+        )
+
     chart_data = [
-        {"category": cat or "Other", "amount": abs(float(total))} for cat, total in rows if total
+        {"category": cat, "amount": total, "txs": cat_txs[cat]} for cat, total in cat_sums.items()
     ]
+    chart_data.sort(key=lambda x: x["amount"], reverse=True)
     total_spending = sum(d["amount"] for d in chart_data)
     review_count = _review_count(session)
     session.close()

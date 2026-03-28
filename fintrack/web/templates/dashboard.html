@@ -23,12 +23,23 @@
     {% set max_val = chart_data | map(attribute='amount') | max %}
     <div class="bar-chart">
       {% for item in chart_data %}
-      <div class="bar-row">
+      <div class="bar-row tooltip">
         <span class="bar-label">{{ item.category | icon }} {{ item.category | t }}</span>
         <div class="bar-track">
           <div class="bar-fill" style="width: {{ (item.amount / max_val * 100) | round | int }}%; background-color: {{ item.category | color }}"></div>
         </div>
         <span class="bar-value">{{ "%.0f"|format(item.amount) }} €</span>
+
+        <div class="tooltiptext">
+          <div class="tt-header">{{ item.category | t }}</div>
+          {% for tx in item.txs %}
+          <div class="tt-row">
+            <span class="tt-date">{{ tx.date }}</span>
+            <span class="tt-rec" title="{{ tx.recipient }}">{{ tx.recipient }}</span>
+            <span class="tt-amt">{{ "%.2f"|format(tx.amount) }} €</span>
+          </div>
+          {% endfor %}
+        </div>
       </div>
       {% endfor %}
     </div>

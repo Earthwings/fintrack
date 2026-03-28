@@ -237,6 +237,46 @@ nav { display: flex; gap: 0.25rem; flex-wrap: wrap; }
 .import-result .warning { color: var(--red); }
 .import-form { display: flex; flex-direction: column; gap: 0.5rem; }
 
+/* ── Tooltips ── */
+.tooltip { position: relative; cursor: help; }
+.tooltip .tooltiptext {
+  visibility: hidden;
+  width: max-content;
+  max-width: 320px;
+  max-height: 250px;
+  overflow-y: auto;
+  background-color: var(--surface2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.5rem;
+  position: absolute;
+  z-index: 10;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  opacity: 0;
+  transition: opacity 0.2s;
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.4);
+  font-size: 0.8rem;
+}
+.tooltip:hover .tooltiptext {
+  visibility: visible;
+  opacity: 1;
+}
+.tt-header { font-weight: 700; margin-bottom: 0.4rem; border-bottom: 1px solid var(--border); padding-bottom: 0.2rem; color: var(--text); }
+.tt-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.2rem 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+.tt-row:last-child { border-bottom: none; }
+.tt-date { color: var(--text-muted); font-size: 0.75rem; white-space: nowrap; }
+.tt-rec { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 160px; }
+.tt-amt { text-align: right; white-space: nowrap; }
+
 /* ── Misc ── */
 .empty, .empty-state { text-align: center; color: var(--text-muted); padding: 2rem; }
 .empty-state p { font-size: 1.5rem; margin-bottom: 1rem; }
