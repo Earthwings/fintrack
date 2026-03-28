@@ -27,6 +27,12 @@
     <option value="llm_categorized" {% if filters.status == 'llm_categorized' %}selected{% endif %}>LLM</option>
     <option value="manual_correction" {% if filters.status == 'manual_correction' %}selected{% endif %}>Manuell</option>
   </select>
+  <select name="trip_tag" class="select-cat">
+    <option value="">Alle Trips</option>
+    {% for tag in trip_tags %}
+    <option value="{{ tag }}" {% if filters.trip_tag == tag %}selected{% endif %}>{{ tag }}</option>
+    {% endfor %}
+  </select>
   <button type="submit" class="btn btn-secondary">Filtern</button>
 </form>
 
@@ -96,11 +102,11 @@ function clearSelection() {
 {% if total > page_size %}
 <div class="pagination">
   {% if page > 1 %}
-  <a href="?page={{ page - 1 }}" class="btn btn-secondary">← Zurück</a>
+  <a href="{{ request.url.include_query_params(page=page-1) }}" class="btn btn-secondary">← Zurück</a>
   {% endif %}
   <span>Seite {{ page }} / {{ ((total - 1) // page_size + 1) }}</span>
   {% if page * page_size < total %}
-  <a href="?page={{ page + 1 }}" class="btn btn-secondary">Weiter →</a>
+  <a href="{{ request.url.include_query_params(page=page+1) }}" class="btn btn-secondary">Weiter →</a>
   {% endif %}
 </div>
 {% endif %}

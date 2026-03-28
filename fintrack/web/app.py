@@ -191,6 +191,13 @@ async def transactions(
     total = q.count()
     txs = q.order_by(Transaction.date.desc()).offset((page - 1) * PAGE_SIZE).limit(PAGE_SIZE).all()
     review_count = _review_count(session)
+    trip_tags = [
+        t[0]
+        for t in session.query(Transaction.trip_tag)
+        .distinct()
+        .filter(Transaction.trip_tag.isnot(None))
+        .all()
+    ]
     session.close()
 
     return templates.TemplateResponse(
@@ -210,6 +217,7 @@ async def transactions(
                 "status": status,
                 "trip_tag": trip_tag,
             },
+            "trip_tags": trip_tags,
             "review_count": review_count,
         },
     )
