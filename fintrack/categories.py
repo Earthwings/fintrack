@@ -17,6 +17,7 @@ CATEGORIES: list[str] = [
     "Subscriptions",
     "Shopping",
     "Travel",
+    "Hardware Store",
     "Taxes",
     "Savings & Investments",
     "Personal Care",
