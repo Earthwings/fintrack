@@ -62,7 +62,7 @@
 
 # ── Dining ─────────────────────────────────────────────────────────────────
 - match:
-    recipient: "EUREST|RESTAURANT|GASTHAUS|PIZZERIA|SUSHI|BURGERKING|MCDONALDS|SUBWAY|NORDSEE|BRENNERO|AC LANTERNA|WAGNER HUETTE|ZUM MOENCHBERGER"
+    recipient: "EUREST|RESTAURANT|GASTHAUS|PIZZERIA|SUSHI|BURGERKING|MCDONALDS|SUBWAY|NORDSEE|BRENNERO|AC LANTERNA|WAGNER HUETTE|ZUM MOENCHBERGER|LIEFERANDO"
   category: Dining
 
 # ── Transport ──────────────────────────────────────────────────────────────
@@ -87,6 +87,16 @@
 - match:
     recipient: "Alte Leipziger|ALLIANZ|HUK|AXA|ERGO|Versicherung"
   category: Insurance
+
+# ── Hardware Store ─────────────────────────────────────────────────────────
+- match:
+    recipient: "OBI|HAGEBAU"
+  category: Hardware Store
+
+# ── Clothing ───────────────────────────────────────────────────────────────
+- match:
+    recipient: "FLAUSCHI UND FLECKI|SCHUHE|KLEIDUNG|H&M|ZARA|C&A|PRIMARK|DEICHMANN"
+  category: Clothing
 
 # ── Memberships ────────────────────────────────────────────────────────────
 - match:
