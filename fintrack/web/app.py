@@ -14,12 +14,14 @@ from sqlalchemy import extract, func
 
 from fintrack.categories import CATEGORIES, SUB_LABELS
 from fintrack.db import get_session
+from fintrack.i18n import TRANSLATIONS, translate
 from fintrack.models import Transaction
 from fintrack.pipeline import run_import
 from fintrack.rules import load_rules
 
 BASE_DIR = Path(__file__).parent
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+templates.env.filters["t"] = translate
 
 app = FastAPI(title="FinTrack")
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
@@ -168,6 +170,7 @@ async def review_page(request: Request):
             "categories": CATEGORIES,
             "sub_labels": SUB_LABELS,
             "trip_tags": trip_tags,
+            "translations": TRANSLATIONS,
             "review_count": review_count,
         },
     )

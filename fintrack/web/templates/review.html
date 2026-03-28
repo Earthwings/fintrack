@@ -29,7 +29,7 @@
       <div class="anomaly-banner">⚠️ {{ tx.anomaly_reason or 'Anomalie erkannt' }}</div>
     {% endif %}
     {% if tx.category %}
-      <div class="tx-current-cat">Aktuell: <em>{{ tx.category }}</em></div>
+      <div class="tx-current-cat">Aktuell: <em>{{ tx.category | t }}</em></div>
     {% endif %}
 
     <form method="post" action="/transactions/{{ tx.id }}/categorize" class="cat-form">
@@ -41,7 +41,7 @@
                 onchange="updateSubLabel(this, {{ tx.id }})">
           <option value="">– wählen –</option>
           {% for cat in categories %}
-          <option value="{{ cat }}" {% if tx.category == cat %}selected{% endif %}>{{ cat }}</option>
+          <option value="{{ cat }}" {% if tx.category == cat %}selected{% endif %}>{{ cat | t }}</option>
           {% endfor %}
         </select>
       </div>
@@ -74,6 +74,7 @@
 </datalist>
 
 <script>
+const TRANSLATIONS = {{ translations | tojson }};
 const SUB_LABELS = {{ sub_labels | tojson }};
 
 function updateSubLabel(select, txId) {
@@ -86,7 +87,7 @@ function updateSubLabel(select, txId) {
   const subs = SUB_LABELS[cat] || [];
   if (subs.length > 0) {
     subSel.innerHTML = '<option value="">–</option>' +
-      subs.map(s => `<option value="${s}">${s}</option>`).join('');
+      subs.map(s => `<option value="${s}">${TRANSLATIONS[s] || s}</option>`).join('');
     subRow.style.display = '';
   } else {
     subRow.style.display = 'none';

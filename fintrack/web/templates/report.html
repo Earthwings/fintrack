@@ -16,7 +16,7 @@
     <tbody>
       {% for row in rows %}
       <tr>
-        <td>{{ row.category }}</td>
+        <td>{{ row.category | t }}</td>
         <td class="num">{{ row.count }}</td>
         <td class="num">{{ "%.2f"|format(row.total) }} €</td>
         <td class="num">

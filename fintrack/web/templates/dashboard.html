@@ -20,7 +20,7 @@
     <div class="bar-chart">
       {% for item in chart_data %}
       <div class="bar-row">
-        <span class="bar-label">{{ item.category }}</span>
+        <span class="bar-label">{{ item.category | t }}</span>
         <div class="bar-track">
           <div class="bar-fill" style="width: {{ (item.amount / max_val * 100) | round | int }}%"></div>
         </div>

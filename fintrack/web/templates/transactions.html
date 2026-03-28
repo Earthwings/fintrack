@@ -17,7 +17,7 @@
   <select name="category" class="select-cat">
     <option value="">Alle Kategorien</option>
     {% for cat in categories %}
-    <option value="{{ cat }}" {% if filters.category == cat %}selected{% endif %}>{{ cat }}</option>
+    <option value="{{ cat }}" {% if filters.category == cat %}selected{% endif %}>{{ cat | t }}</option>
     {% endfor %}
   </select>
   <select name="status" class="select-cat">
@@ -35,7 +35,7 @@
   <div class="tx-row {% if tx.is_anomaly %}anomaly-row{% endif %}">
     <span class="tx-date-sm">{{ tx.date.strftime('%d.%m') }}</span>
     <span class="tx-recipient-sm">{{ tx.recipient[:35] }}</span>
-    <span class="tx-cat-badge">{{ tx.category or '–' }}</span>
+    <span class="tx-cat-badge">{{ tx.category | t if tx.category else '–' }}</span>
     <span class="tx-amount {% if tx.amount < 0 %}negative{% else %}positive{% endif %}">
       {{ "%+.2f"|format(tx.amount) }} €
     </span>
