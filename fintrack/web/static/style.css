@@ -187,7 +187,9 @@ nav { display: flex; gap: 0.25rem; flex-wrap: wrap; }
 }
 .anomaly-row { border-color: var(--yellow); }
 .tx-date-sm { font-size: 0.78rem; color: var(--text-muted); }
-.tx-recipient-sm { font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tx-details { display: flex; flex-direction: column; overflow: hidden; }
+.tx-recipient-sm { font-size: 0.85rem; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tx-purpose-sm { font-size: 0.7rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tx-cat-badge {
   font-size: 0.72rem;
   background: var(--surface2);

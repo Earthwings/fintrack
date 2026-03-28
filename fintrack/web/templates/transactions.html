@@ -34,7 +34,12 @@
   {% for tx in transactions %}
   <div class="tx-row {% if tx.is_anomaly %}anomaly-row{% endif %}">
     <span class="tx-date-sm">{{ tx.date.strftime('%d.%m') }}</span>
-    <span class="tx-recipient-sm">{{ tx.recipient[:35] }}</span>
+    <div class="tx-details">
+      <div class="tx-recipient-sm">{{ tx.recipient[:35] }}</div>
+      {% if tx.purpose %}
+      <div class="tx-purpose-sm">{{ tx.purpose[:50] }}</div>
+      {% endif %}
+    </div>
     <span class="tx-cat-badge">{{ tx.category | t if tx.category else '–' }}</span>
     <span class="tx-amount {% if tx.amount < 0 %}negative{% else %}positive{% endif %}">
       {{ "%+.2f"|format(tx.amount) }} €
