@@ -61,6 +61,25 @@ def _review_count(session) -> int:
     )
 
 
+def _month_name(m: int, style: str = "full") -> str:
+    names = {
+        1: ("Januar", "Jan"),
+        2: ("Februar", "Feb"),
+        3: ("März", "Mär"),
+        4: ("April", "Apr"),
+        5: ("Mai", "Mai"),
+        6: ("Juni", "Jun"),
+        7: ("Juli", "Jul"),
+        8: ("August", "Aug"),
+        9: ("September", "Sep"),
+        10: ("Oktober", "Okt"),
+        11: ("November", "Nov"),
+        12: ("Dezember", "Dez"),
+    }
+    full, short = names.get(m, (str(m), str(m)))
+    return short if style == "short" else full
+
+
 # ------------------------------------------------------------------
 # Routes
 # ------------------------------------------------------------------
@@ -329,6 +348,7 @@ async def trends_page(
 
     data_points = []
     labels = []
+    raw_dates = []
 
     curr = start_date
     row_dict = {(int(r.year), int(r.month)): abs(float(r.total)) for r in rows}
@@ -338,7 +358,10 @@ async def trends_page(
     while curr <= loop_end:
         y, m = curr.year, curr.month
         val = row_dict.get((y, m), 0.0)
-        labels.append(f"{y}-{m:02d}")
+        # Display label: e.g. "Jan 25" for all-time, else short month name
+        display_label = curr.strftime("%b %y") if period == "all" else _month_name(m, "short")
+        labels.append(display_label)
+        raw_dates.append(f"{y}-{m:02d}")
         data_points.append(val)
         curr += relativedelta(months=1)
 
@@ -354,11 +377,12 @@ async def trends_page(
         context={
             "request": request,
             "categories": CATEGORIES,
-            "selected_category": category,
+            "selected_category": category or "",
             "selected_period": period,
             "available_years": available_years,
             "labels": json.dumps(labels),
             "data_points": json.dumps(data_points),
+            "raw_dates": json.dumps(raw_dates),
             "chart_color": color,
             "chart_icon": icon,
             "review_count": review_count,
