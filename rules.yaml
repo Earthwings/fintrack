@@ -147,6 +147,11 @@
     recipient: "SALON LANDER|FRISEUR"
   category: Personal Care
 
+# ── Cash ───────────────────────────────────────────────────────────────────
+- match:
+    recipient: "Bargeldauszahlung|GELDAUTOMAT|ATM"
+  category: Cash
+
 # ── Drugstore ────────────────────────────────────────────────────────────
 - match:
     recipient: "DM-DROGERIE|VISA DM |dm drogerie"
