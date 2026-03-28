@@ -220,6 +220,7 @@ def report(
 def serve(
     host: str = typer.Option("0.0.0.0", help="Bind host"),
     port: int = typer.Option(8000, help="Port"),
+    reload: bool = typer.Option(True, help="Enable auto-reload"),
     config: str = typer.Option("config.yaml", help="Config file path"),
 ) -> None:
     """Start the Web UI server."""
@@ -227,7 +228,7 @@ def serve(
 
     _setup(config)
     console.print(f"[cyan]FinTrack Web UI[/cyan] → http://{host}:{port}")
-    uvicorn.run("fintrack.web.app:app", host=host, port=port, reload=False)
+    uvicorn.run("fintrack.web.app:app", host=host, port=port, reload=reload)
 
 
 @app.command(name="apply-rules")
