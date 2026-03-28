@@ -228,12 +228,13 @@ def serve(
 
     _setup(config)
     console.print(f"[cyan]FinTrack Web UI[/cyan] → http://{host}:{port}")
+    base_dir = Path(__file__).parent.resolve()
     uvicorn.run(
         "fintrack.web.app:app",
         host=host,
         port=port,
         reload=reload,
-        reload_dirs=["fintrack"] if reload else None,
+        reload_dirs=[str(base_dir)] if reload else None,
     )
 
 

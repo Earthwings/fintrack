@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
 from datetime import date
 from pathlib import Path
 from typing import Optional
@@ -346,6 +347,32 @@ async def trends_page(
 
     rows = q.group_by("year", "month").order_by("year", "month").all()
 
+    # Collect top 5 transactions per month for tooltips
+    all_txs_q = session.query(Transaction).filter(
+        Transaction.date >= start_date, Transaction.date <= end_date
+    )
+    if category == "Income":
+        all_txs_q = all_txs_q.filter(Transaction.amount > 0, Transaction.category == "Income")
+    elif category:
+        all_txs_q = all_txs_q.filter(Transaction.amount < 0, Transaction.category == category)
+    else:
+        all_txs_q = all_txs_q.filter(Transaction.amount < 0)
+        if not show_transfers:
+            all_txs_q = all_txs_q.filter(Transaction.category.notin_(["Transfers", "Mortgage"]))
+
+    all_txs = all_txs_q.order_by(Transaction.date.desc()).all()
+    tx_previews = defaultdict(list)
+    for t in all_txs:
+        date_key = f"{t.date.year}-{t.date.month:02d}"
+        if len(tx_previews[date_key]) < 5:
+            tx_previews[date_key].append(
+                {
+                    "date": t.date.strftime("%d.%m"),
+                    "recipient": t.recipient[:20] + ("..." if len(t.recipient) > 20 else ""),
+                    "amount": float(abs(t.amount)),
+                }
+            )
+
     data_points = []
     labels = []
     raw_dates = []
@@ -387,6 +414,7 @@ async def trends_page(
             "chart_icon": icon,
             "review_count": review_count,
             "show_transfers": show_transfers,
+            "tx_previews": json.dumps(dict(tx_previews)),
         },
     )
 
