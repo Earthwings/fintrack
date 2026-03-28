@@ -267,7 +267,7 @@ async def edit_page(request: Request, tx_id: int):
 
 
 @app.get("/trends", response_class=HTMLResponse)
-async def trends_page(request: Request, category: Optional[str] = None):
+async def trends_page(request: Request, category: Optional[str] = None, period: str = "12m"):
     import json
     from datetime import date
 
@@ -275,14 +275,34 @@ async def trends_page(request: Request, category: Optional[str] = None):
 
     session = get_session()
 
+    # Get available years for the filter
+    available_years = [
+        int(r[0])
+        for r in session.query(extract("year", Transaction.date))
+        .distinct()
+        .order_by(extract("year", Transaction.date).desc())
+        .all()
+        if r[0] is not None
+    ]
+
     today = date.today()
-    start_date = (today - relativedelta(months=11)).replace(day=1)
+    if period == "all":
+        first_tx = session.query(Transaction.date).order_by(Transaction.date.asc()).first()
+        start_date = first_tx[0].replace(day=1) if first_tx else today.replace(day=1)
+        end_date = today
+    elif period.isdigit():
+        y = int(period)
+        start_date = date(y, 1, 1)
+        end_date = date(y, 12, 31)
+    else:  # default 12m
+        start_date = (today - relativedelta(months=11)).replace(day=1)
+        end_date = today
 
     q = session.query(
         extract("year", Transaction.date).label("year"),
         extract("month", Transaction.date).label("month"),
         func.sum(Transaction.amount).label("total"),
-    ).filter(Transaction.date >= start_date, Transaction.date <= today, Transaction.amount < 0)
+    ).filter(Transaction.date >= start_date, Transaction.date <= end_date, Transaction.amount < 0)
 
     if category:
         q = q.filter(Transaction.category == category)
@@ -295,7 +315,9 @@ async def trends_page(request: Request, category: Optional[str] = None):
     curr = start_date
     row_dict = {(int(r.year), int(r.month)): abs(float(r.total)) for r in rows}
 
-    while curr <= today:
+    # Iterate until appropriate end date
+    loop_end = end_date if period.isdigit() else today
+    while curr <= loop_end:
         y, m = curr.year, curr.month
         val = row_dict.get((y, m), 0.0)
         labels.append(f"{y}-{m:02d}")
@@ -315,6 +337,8 @@ async def trends_page(request: Request, category: Optional[str] = None):
             "request": request,
             "categories": CATEGORIES,
             "selected_category": category,
+            "selected_period": period,
+            "available_years": available_years,
             "labels": json.dumps(labels),
             "data_points": json.dumps(data_points),
             "chart_color": color,
