@@ -78,6 +78,11 @@
     recipient: "DB FERNVERKEHR|Deutsche Bahn|FLIXBUS|VVS|MVG|KVV"
   category: Transport
 
+# ── Childcare ──────────────────────────────────────────────────────────────
+- match:
+    recipient: "Kruemelkiste|Kinderbetreuung|KITA"
+  category: Childcare
+
 # ── Health ─────────────────────────────────────────────────────────────────
 - match:
     recipient: "APOTHEKE|Shop Apotheke|SCHUETZSCHE"

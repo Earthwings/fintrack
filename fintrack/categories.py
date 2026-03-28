@@ -11,6 +11,7 @@ CATEGORIES: list[str] = [
     "Bakery",
     "Dining",
     "Transport",
+    "Childcare",
     "Health",
     "Insurance",
     "Memberships",
