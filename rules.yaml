@@ -90,7 +90,7 @@
 
 # ── Insurance ──────────────────────────────────────────────────────────────
 - match:
-    recipient: "Alte Leipziger|ALLIANZ|HUK|AXA|ERGO|Versicherung"
+    recipient: "Alte Leipziger|ALLIANZ|HUK|AXA|ERGO|Versicherung|CONTINENTALE|EUROPA VERBUND"
   category: Insurance
 
 # ── Hardware Store ─────────────────────────────────────────────────────────
