@@ -167,6 +167,7 @@ async def transactions(
     account: Optional[str] = None,
     category: Optional[str] = None,
     status: Optional[str] = None,
+    trip_tag: Optional[str] = None,
 ):
     session = get_session()
     PAGE_SIZE = 50
@@ -184,6 +185,8 @@ async def transactions(
         q = q.filter(Transaction.category == category)
     if status:
         q = q.filter(Transaction.status == status)
+    if trip_tag:
+        q = q.filter(Transaction.trip_tag == trip_tag)
 
     total = q.count()
     txs = q.order_by(Transaction.date.desc()).offset((page - 1) * PAGE_SIZE).limit(PAGE_SIZE).all()
@@ -200,7 +203,13 @@ async def transactions(
             "page": page,
             "total": total,
             "page_size": PAGE_SIZE,
-            "filters": {"month": month, "account": account, "category": category, "status": status},
+            "filters": {
+                "month": month,
+                "account": account,
+                "category": category,
+                "status": status,
+                "trip_tag": trip_tag,
+            },
             "review_count": review_count,
         },
     )
@@ -498,6 +507,69 @@ async def monthly_report(request: Request, year: int, month: int):
             "trips": trip_rows,
             "review_count": review_count,
         },
+    )
+
+
+@app.get("/trips", response_class=HTMLResponse)
+async def trips_page(request: Request):
+    session = get_session()
+
+    # Aggregate by trip_tag: Tag, Sum(abs(Amount)), Min(date), Max(date)
+    query = (
+        session.query(
+            Transaction.trip_tag,
+            func.sum(Transaction.amount),
+            func.min(Transaction.date),
+            func.max(Transaction.date),
+        )
+        .filter(Transaction.trip_tag.isnot(None))
+        .group_by(Transaction.trip_tag)
+        .all()
+    )
+
+    trips_data = []
+    # Sort query results by min(date) descending manually to handle complexity better
+    query_sorted = sorted(query, key=lambda x: x[2] if x[2] else date.min, reverse=True)
+
+    for tag, total, start_d, end_d in query_sorted:
+        # Category breakdown for this trip
+        cat_rows = (
+            session.query(Transaction.category, func.sum(Transaction.amount))
+            .filter(Transaction.trip_tag == tag)
+            .group_by(Transaction.category)
+            .order_by(func.sum(Transaction.amount))
+            .all()
+        )
+
+        breakdown = [
+            {
+                "category": cat,
+                "total": abs(float(amt)),
+                "color": get_color(cat),
+                "icon": get_icon(cat),
+            }
+            for cat, amt in cat_rows
+            if amt
+        ]
+        breakdown.sort(key=lambda x: x["total"], reverse=True)
+
+        trips_data.append(
+            {
+                "tag": tag,
+                "total": abs(float(total or 0)),
+                "start_date": start_d,
+                "end_date": end_d,
+                "breakdown": breakdown,
+            }
+        )
+
+    review_count = _review_count(session)
+    session.close()
+
+    return templates.TemplateResponse(
+        request=request,
+        name="trips.html",
+        context={"request": request, "trips": trips_data, "review_count": review_count},
     )
 
 
