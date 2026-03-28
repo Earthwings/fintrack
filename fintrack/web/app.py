@@ -528,8 +528,8 @@ async def trips_page(request: Request):
     )
 
     trips_data = []
-    # Sort query results by min(date) descending manually to handle complexity better
-    query_sorted = sorted(query, key=lambda x: x[2] if x[2] else date.min, reverse=True)
+    # Sort query results by max(date) descending (most recent first)
+    query_sorted = sorted(query, key=lambda x: x[3] if x[3] else date.min, reverse=True)
 
     for tag, total, start_d, end_d in query_sorted:
         # Category breakdown for this trip
