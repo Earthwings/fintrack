@@ -49,11 +49,6 @@
   category: Utilities
 
 - match:
-    recipient: "Vodafone|Telekom|1&1|O2|Unitymedia|Deutsche Glasfaser"
-    purpose: "Internet|DSL|Festnetz"
-  category: Utilities
-
-- match:
     recipient: "Stadt Renningen|STADTVERWALTUNG RENNINGEN"
     purpose: "WASSER|ABWASSER"
   category: Utilities
@@ -125,8 +120,8 @@
 
 # ── Subscriptions ──────────────────────────────────────────────────────────
 - match:
-    recipient: "Drillisch|sim\\.de|goneo|Google Cloud|GOOGLE ONE|GOOGLE PLAY|Netflix|Spotify|Amazon Prime|AMAZON PAYMENTS"
-    purpose: "Prime|Abo|subscription|One|Cloud|sim\\.de"
+    recipient: "Google Cloud|GOOGLE ONE|GOOGLE PLAY|Netflix|Spotify|Amazon Prime|AMAZON PAYMENTS"
+    purpose: "Prime|Abo|subscription|One|Cloud"
   category: Subscriptions
 
 - match:
@@ -136,6 +131,11 @@
 - match:
     recipient: "PayPal"
   category: Shopping
+
+# ── Media & Comms ──────────────────────────────────────────────────────────
+- match:
+    recipient: "Vodafone|Telekom|1&1|O2|Unitymedia|Deutsche Glasfaser|Drillisch|sim\\.de|goneo|RUNDFUNK|ARD ZDF|DRadio"
+  category: Media & Comms
 
 # ── Travel ─────────────────────────────────────────────────────────────────
 - match:
