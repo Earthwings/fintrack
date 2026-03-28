@@ -313,12 +313,17 @@ async def trends_page(
         extract("year", Transaction.date).label("year"),
         extract("month", Transaction.date).label("month"),
         func.sum(Transaction.amount).label("total"),
-    ).filter(Transaction.date >= start_date, Transaction.date <= end_date, Transaction.amount < 0)
+    ).filter(Transaction.date >= start_date, Transaction.date <= end_date)
 
-    if category:
-        q = q.filter(Transaction.category == category)
-    elif not show_transfers:
-        q = q.filter(Transaction.category.notin_(["Transfers", "Mortgage"]))
+    if category == "Income":
+        q = q.filter(Transaction.amount > 0, Transaction.category == "Income")
+    elif category:
+        q = q.filter(Transaction.amount < 0, Transaction.category == category)
+    else:
+        # Gesamtausgaben (Expenses)
+        q = q.filter(Transaction.amount < 0)
+        if not show_transfers:
+            q = q.filter(Transaction.category.notin_(["Transfers", "Mortgage"]))
 
     rows = q.group_by("year", "month").order_by("year", "month").all()
 
