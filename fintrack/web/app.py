@@ -86,12 +86,12 @@ async def dashboard(request: Request, year: Optional[int] = None, month: Optiona
     cat_sums = defaultdict(float)
     for tx in txs:
         cat = tx.category or "Other"
-        cat_sums[cat] += abs(tx.amount)
+        cat_sums[cat] += float(abs(tx.amount))
         cat_txs[cat].append(
             {
                 "date": tx.date.strftime("%d.%m"),
                 "recipient": tx.recipient[:25] + ("..." if len(tx.recipient) > 25 else ""),
-                "amount": abs(tx.amount),
+                "amount": float(abs(tx.amount)),
             }
         )
 
