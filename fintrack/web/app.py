@@ -93,7 +93,7 @@ async def dashboard(
     )
 
     if not show_transfers:
-        q = q.filter(Transaction.category != "Transfers")
+        q = q.filter(Transaction.category.notin_(["Transfers", "Mortgage"]))
 
     txs = q.order_by(Transaction.date.desc()).all()
 
@@ -318,7 +318,7 @@ async def trends_page(
     if category:
         q = q.filter(Transaction.category == category)
     elif not show_transfers:
-        q = q.filter(Transaction.category != "Transfers")
+        q = q.filter(Transaction.category.notin_(["Transfers", "Mortgage"]))
 
     rows = q.group_by("year", "month").order_by("year", "month").all()
 
