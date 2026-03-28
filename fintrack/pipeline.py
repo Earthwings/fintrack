@@ -45,12 +45,16 @@ def run_import(
     new_txs: list[Transaction] = []
     for raw in raw_txs:
         # Check for duplicate
-        exists = session.query(Transaction).filter_by(
-            date=raw.date,
-            recipient=raw.recipient,
-            amount=raw.amount,
-            account_type=raw.account_type
-        ).first()
+        exists = (
+            session.query(Transaction)
+            .filter_by(
+                date=raw.date,
+                recipient=raw.recipient,
+                amount=raw.amount,
+                account_type=raw.account_type,
+            )
+            .first()
+        )
 
         if exists:
             result.skipped_duplicates += 1

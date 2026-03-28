@@ -14,7 +14,7 @@ from fintrack.categories import CATEGORIES, SUB_LABELS
 from fintrack.db import get_session, init_db
 from fintrack.models import Transaction
 from fintrack.pipeline import run_import
-from fintrack.rules import load_rules
+from fintrack.rules import apply_rules, load_rules
 
 app = typer.Typer(help="FinTrack – local AI finance tracker")
 console = Console()
@@ -228,6 +228,37 @@ def serve(
     _setup(config)
     console.print(f"[cyan]FinTrack Web UI[/cyan] → http://{host}:{port}")
     uvicorn.run("fintrack.web.app:app", host=host, port=port, reload=False)
+
+
+@app.command()
+def apply_rules_cmd(
+    config: str = typer.Option("config.yaml", help="Config file path"),
+) -> None:
+    """Re-evaluate rules.yaml on all non-manually categorized transactions."""
+    _setup(config)
+    session = get_session()
+    rules = load_rules("rules.yaml")
+
+    txs = session.query(Transaction).filter(Transaction.status != "manual_correction").all()
+
+    updated = 0
+    for tx in txs:
+        match = apply_rules(tx.recipient, tx.purpose, rules)
+        if match:
+            new_cat, new_sub = match
+            if tx.category != new_cat or tx.sub_label != new_sub or tx.status != "auto_categorized":
+                tx.category = new_cat
+                tx.sub_label = new_sub
+                tx.status = "auto_categorized"
+                # Clear anomaly flag since deterministic rule found a match
+                tx.is_anomaly = False
+                tx.anomaly_reason = None
+                updated += 1
+
+    if updated > 0:
+        session.commit()
+    console.print(f"[green]✓[/green] Angewendet auf {len(txs)} anwendbare Buchungen.")
+    console.print(f"  {updated} wurden (neu) kategorisiert durch rules.yaml.")
 
 
 if __name__ == "__main__":
