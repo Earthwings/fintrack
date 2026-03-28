@@ -18,6 +18,7 @@ CATEGORIES: list[str] = [
     "Travel",
     "Taxes",
     "Savings & Investments",
+    "Personal Care",
     "Transfers",
     "Other",
 ]

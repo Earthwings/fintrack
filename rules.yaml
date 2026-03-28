@@ -113,3 +113,8 @@
 - match:
     recipient: "CAMPING|ADRIACAMPS|CAMPINGPLATZ|HOTEL|BOOKING\\.COM|AIRBNB|FERIENWOHNUNG|WILDPARK|TALSTATION|MPREIS"
   category: Travel
+
+# ── Personal Care ────────────────────────────────────────────────────────
+- match:
+    recipient: "SALON LANDER|FRISEUR"
+  category: Personal Care

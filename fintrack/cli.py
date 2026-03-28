@@ -230,7 +230,7 @@ def serve(
     uvicorn.run("fintrack.web.app:app", host=host, port=port, reload=False)
 
 
-@app.command()
+@app.command(name="apply-rules")
 def apply_rules_cmd(
     config: str = typer.Option("config.yaml", help="Config file path"),
 ) -> None:
