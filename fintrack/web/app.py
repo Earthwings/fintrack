@@ -53,9 +53,17 @@ def _review_count(session) -> int:
 
 
 @app.get("/", response_class=HTMLResponse)
-async def dashboard(request: Request):
+async def dashboard(request: Request, year: Optional[int] = None, month: Optional[int] = None):
     session = get_session()
-    year, month = _current_ym()
+    ty, tm = _current_ym()
+    year = year or ty
+    month = month or tm
+
+    prev_month = month - 1 if month > 1 else 12
+    prev_year = year if month > 1 else year - 1
+
+    next_month = month + 1 if month < 12 else 1
+    next_year = year if month < 12 else year + 1
 
     # Spending by category this month
     rows = (
@@ -88,6 +96,10 @@ async def dashboard(request: Request):
             "review_count": review_count,
             "year": year,
             "month": month,
+            "prev_year": prev_year,
+            "prev_month": prev_month,
+            "next_year": next_year,
+            "next_month": next_month,
         },
     )
 
