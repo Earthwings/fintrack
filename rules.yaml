@@ -108,6 +108,11 @@
     recipient: "APOTHEKE|Shop Apotheke|SCHUETZSCHE"
   category: Health
 
+# ── Mortgage ───────────────────────────────────────────────────────────────
+- match:
+    recipient: "Allianz Lebensvers"
+  category: Mortgage
+
 # ── Insurance ──────────────────────────────────────────────────────────────
 - match:
     recipient: "Alte Leipziger|ALLIANZ|HUK|AXA|ERGO|Versicherung|CONTINENTALE|EUROPA VERBUND"

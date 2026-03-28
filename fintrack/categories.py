@@ -5,6 +5,7 @@ from __future__ import annotations
 CATEGORIES: list[str] = [
     "Income",
     "Rent",
+    "Mortgage",
     "Utilities",
     "Groceries",
     "Drugstore",
