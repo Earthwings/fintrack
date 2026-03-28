@@ -30,7 +30,7 @@
   <button type="submit" class="btn btn-secondary">Filtern</button>
 </form>
 
-<form id="bulk-form" action="/transactions/bulk-tag" method="post">
+<form id="bulk-form" action="/transactions/bulk-edit" method="post">
   <input type="hidden" name="redirect_url" value="{{ request.url }}">
   <div class="tx-list">
     {% for tx in transactions %}
@@ -60,8 +60,14 @@
     <span id="selected-count">0</span> ausgewählt
   </div>
   <div class="bulk-inputs">
-    <input type="text" name="trip_tag" form="bulk-form" placeholder="Urlaubs-Tag (z.B. Island 2024)" class="input-text-sm" required>
-    <button type="submit" form="bulk-form" class="btn btn-primary btn-sm">Tag anwenden</button>
+    <select name="category" form="bulk-form" class="select-cat-sm">
+      <option value="">(Kategorie ändern...)</option>
+      {% for cat in categories %}
+      <option value="{{ cat }}">{{ cat | t }}</option>
+      {% endfor %}
+    </select>
+    <input type="text" name="trip_tag" form="bulk-form" placeholder="Urlaubs-Tag..." class="input-text-sm">
+    <button type="submit" form="bulk-form" class="btn btn-primary btn-sm">Anwenden</button>
     <button type="button" onclick="clearSelection()" class="btn btn-secondary btn-sm">Abbrechen</button>
   </div>
 </div>

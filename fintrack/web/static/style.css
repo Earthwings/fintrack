@@ -288,7 +288,7 @@ nav { display: flex; gap: 0.25rem; flex-wrap: wrap; }
   left: 50%;
   transform: translateX(-50%);
   width: calc(100% - 2rem);
-  max-width: 580px;
+  max-width: 800px;
   background: var(--surface2);
   border: 1px solid var(--accent);
   border-radius: var(--radius);
@@ -316,6 +316,15 @@ nav { display: flex; gap: 0.25rem; flex-wrap: wrap; }
   color: var(--text);
   padding: 0.4rem 0.6rem;
   font-size: 0.85rem;
+  width: 160px;
+}
+.select-cat-sm {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  padding: 0.35rem 0.5rem;
+  font-size: 0.82rem;
   width: 180px;
 }
 .btn-sm { padding: 0.4rem 0.8rem; font-size: 0.82rem; }

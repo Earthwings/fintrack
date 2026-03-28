@@ -252,21 +252,29 @@ async def review_page(request: Request):
     )
 
 
-@app.post("/transactions/bulk-tag")
-async def bulk_tag(
+@app.post("/transactions/bulk-edit")
+async def bulk_edit(
     tx_ids: list[int] = Form(...),
-    trip_tag: str = Form(...),
+    trip_tag: Optional[str] = Form(None),
+    category: Optional[str] = Form(None),
     redirect_url: str = Form("/transactions"),
 ):
     session = get_session()
-    # Normalize tag: empty string becomes None
-    tag_value = trip_tag.strip() if trip_tag.strip() else None
+    updates = {}
 
-    session.query(Transaction).filter(Transaction.id.in_(tx_ids)).update(
-        {Transaction.trip_tag: tag_value},
-        synchronize_session=False,
-    )
-    session.commit()
+    if trip_tag is not None:
+        updates[Transaction.trip_tag] = trip_tag.strip() if trip_tag.strip() else None
+
+    if category:
+        updates[Transaction.category] = category
+        updates[Transaction.status] = "manual_correction"
+
+    if updates:
+        session.query(Transaction).filter(Transaction.id.in_(tx_ids)).update(
+            updates,
+            synchronize_session=False,
+        )
+        session.commit()
     session.close()
     return RedirectResponse(url=redirect_url, status_code=303)
 
