@@ -72,7 +72,7 @@
 
 # ── Bakery ─────────────────────────────────────────────────────────────────
 - match:
-    recipient: "TROELSCH|SEHNE BACKWAREN|BAECKEREI|BAECKERHAUS VEIT|KONDITOREI STEIN|CAFE BAECKER|BAECKER.KONDITOREI|BACKWAREN"
+    recipient: "RAISCH|TROELSCH|SEHNE BACKWAREN|BAECKEREI|BAECKERHAUS VEIT|KONDITOREI STEIN|CAFE BAECKER|BAECKER.KONDITOREI|BACKWAREN"
   category: Bakery
 
 # ── Dining ─────────────────────────────────────────────────────────────────
