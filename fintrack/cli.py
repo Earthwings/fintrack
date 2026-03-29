@@ -277,6 +277,12 @@ def apply_rules_cmd(
                 tx.is_anomaly = False
                 tx.anomaly_reason = None
                 updated += 1
+        elif tx.status == "auto_categorized":
+            # No longer matches any deterministic rule -> reset to review
+            tx.category = None
+            tx.sub_label = None
+            tx.status = "needs_review"
+            updated += 1
 
     if updated > 0:
         session.commit()
