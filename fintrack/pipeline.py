@@ -114,6 +114,7 @@ def run_import(
                 recipient_lower = tx.recipient.lower()
                 if "amazon" in recipient_lower or "amzn" in recipient_lower:
                     amazon_context = get_amazon_context(amazon_history, tx.date, tx.amount)
+                    tx.context = amazon_context
 
                 category = llm_categorize(
                     tx.recipient,

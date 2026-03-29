@@ -48,6 +48,9 @@
         {% if tx.purpose %}
         <div class="tx-purpose-sm">{{ tx.purpose[:50] }}</div>
         {% endif %}
+        {% if tx.context %}
+        <div class="tx-context" title="{{ tx.context }}">📦 {{ tx.context[:60] }}{% if tx.context|length > 60 %}...{% endif %}</div>
+        {% endif %}
       </div>
       <span class="tx-cat-badge">{{ tx.category | t if tx.category else '–' }}</span>
       <span class="tx-amount {% if tx.amount < 0 %}negative{% else %}positive{% endif %}">

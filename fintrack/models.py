@@ -29,6 +29,7 @@ class Transaction(Base):
     category: Mapped[str | None] = mapped_column(String, nullable=True)
     sub_label: Mapped[str | None] = mapped_column(String, nullable=True)
     trip_tag: Mapped[str | None] = mapped_column(String, nullable=True)
+    context: Mapped[str | None] = mapped_column(String, nullable=True)
 
     # Review
     is_anomaly: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)

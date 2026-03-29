@@ -322,6 +322,7 @@ def reprocess_amazon(
         updated = 0
         for tx in txs:
             amazon_context = get_amazon_context(history, tx.date, tx.amount)
+            tx.context = amazon_context
 
             category = llm_categorize(
                 tx.recipient,

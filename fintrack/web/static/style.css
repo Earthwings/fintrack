@@ -138,6 +138,8 @@ nav { display: flex; gap: 0.25rem; flex-wrap: wrap; }
 .tx-amount { font-weight: 700; font-size: 1rem; }
 .tx-recipient { font-weight: 600; margin-bottom: 0.2rem; word-break: break-word; }
 .tx-purpose { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.4rem; word-break: break-word; }
+.tx-purpose-sm { display: block; font-size: 0.75rem; color: var(--text-muted); margin-top: 0.1rem; }
+.tx-context { display: block; font-size: 0.75rem; color: var(--accent); margin-top: 0.1rem; font-style: italic; }
 .tx-current-cat { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 0.5rem; }
 .anomaly-banner {
   background: rgba(251, 191, 36, 0.12);
