@@ -187,5 +187,97 @@ def parse_dkb_csv(filepath: str | Path) -> list[RawTransaction]:
                 source_file=source_file,
             )
         )
+    return transactions
+
+def parse_comdirect_csv(filepath: str | Path) -> list[RawTransaction]:
+    """Parse a comdirect CSV export."""
+    filepath = Path(filepath)
+    source_file = filepath.name
+
+    # Comdirect usually uses latin-1 or cp1252
+    with open(filepath, encoding="latin-1") as fh:
+        lines = fh.readlines()
+
+    # Find the data header row (Buchungstag;Wertstellung (Valuta);...)
+    data_start = None
+    for i, line in enumerate(lines):
+        if "Buchungstag" in line and ";" in line:
+            data_start = i
+            break
+
+    if data_start is None:
+        raise ValueError(f"No data section found in {filepath}. Is this a comdirect CSV export?")
+
+    data_lines = [line.rstrip("\n") for line in lines[data_start:]]
+    reader = csv.DictReader(data_lines, delimiter=";")
+    
+    # Clean quotes from fieldnames
+    if reader.fieldnames:
+        reader.fieldnames = [f.strip('"') for f in reader.fieldnames]
+
+    transactions: list[RawTransaction] = []
+    for row in reader:
+        # csv.DictReader might return None for missing columns if restval is None
+        def get_val(key, default=""):
+            val = row.get(key)
+            if val is None:
+                # Key might be quoted in the row? No, DictReader handles that if fieldnames are right.
+                # But it might be missing if the row is short.
+                return default
+            return val.strip().strip('"')
+
+        buchung = get_val("Buchungstag")
+        if not buchung or buchung == "offen":
+            continue
+
+        amount_str = get_val("Umsatz in EUR", "0")
+        try:
+            amount = _parse_german_amount(amount_str)
+        except ValueError:
+            continue
+
+        try:
+            tx_date = datetime.strptime(buchung, "%d.%m.%Y").date()
+        except ValueError:
+            continue
+
+        text = get_val("Buchungstext")
+        recipient = "Unknown"
+        purpose = text
+
+        # Attempt to split comdirect's unified "Buchungstext"
+        # Format often: "Empfänger: [Name]Kto/IBAN: ... Buchungstext: [Purpose]"
+        # Or: "Auftraggeber: [Name] Buchungstext: [Purpose]"
+        
+        if "Empfänger: " in text:
+            parts = text.split("Empfänger: ", 1)[1]
+            if "Kto/IBAN:" in parts:
+                recipient = parts.split("Kto/IBAN:", 1)[0].strip()
+            elif " Buchungstext:" in parts:
+                recipient = parts.split(" Buchungstext:", 1)[0].strip()
+            else:
+                recipient = parts[:70].strip()
+        elif "Auftraggeber: " in text:
+            parts = text.split("Auftraggeber: ", 1)[1]
+            if " Buchungstext:" in parts:
+                recipient = parts.split(" Buchungstext:", 1)[0].strip()
+            else:
+                recipient = parts[:70].strip()
+
+        if " Buchungstext: " in text:
+            purpose = text.split(" Buchungstext: ", 1)[1].strip()
+
+        transactions.append(
+            RawTransaction(
+                date=tx_date,
+                recipient=recipient,
+                purpose=purpose,
+                raw_purpose=text,
+                amount=amount,
+                currency="EUR",
+                account_type="individual",
+                source_file=source_file,
+            )
+        )
 
     return transactions

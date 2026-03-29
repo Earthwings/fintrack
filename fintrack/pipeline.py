@@ -51,17 +51,21 @@ def run_import(
 
         raw_txs: list[RawTransaction] = parse_ing_pdf(filepath)
     else:
-        # Detect ING vs DKB
-        from fintrack.parser import parse_dkb_csv, parse_ing_csv
+        # Detect ING vs DKB vs Comdirect
+        from fintrack.parser import parse_dkb_csv, parse_ing_csv, parse_comdirect_csv
 
         try:
-            with open(filepath, encoding="utf-8", errors="ignore") as f:
-                first_line = f.readline()
-                if "girokonto" in first_line.lower() or "tagesgeld" in first_line.lower():
+            # Try latin-1 first as most German banks use it for CSV
+            with open(filepath, encoding="latin-1", errors="ignore") as f:
+                first_lines = "".join([f.readline() for _ in range(5)]).lower()
+                if "umsätze girokonto" in first_lines or "umsaetze girokonto" in first_lines:
+                    raw_txs = parse_comdirect_csv(filepath)
+                elif "girokonto" in first_lines or "tagesgeld" in first_lines:
                     raw_txs = parse_dkb_csv(filepath)
                 else:
                     raw_txs = parse_ing_csv(filepath)
-        except Exception:
+        except Exception as e:
+            logger.error(f"Failed to detect/parse CSV {filepath}: {e}")
             raw_txs = parse_ing_csv(filepath)
 
     new_txs: list[Transaction] = []
