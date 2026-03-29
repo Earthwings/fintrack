@@ -102,7 +102,7 @@ def parse_ing_csv(filepath: str | Path) -> list[RawTransaction]:
             continue  # Skip malformed rows
 
         try:
-            tx_date = _parse_date(buchung)
+            tx_date = datetime.strptime(buchung, "%d.%m.%Y").date()
         except ValueError:
             continue
 
@@ -114,6 +114,75 @@ def parse_ing_csv(filepath: str | Path) -> list[RawTransaction]:
                 raw_purpose=raw_purpose,
                 amount=amount,
                 currency=row.get("Währung", "EUR").strip() or "EUR",
+                account_type=account_type,
+                source_file=source_file,
+            )
+        )
+
+    return transactions
+
+
+def parse_dkb_csv(filepath: str | Path) -> list[RawTransaction]:
+    """Parse a DKB CSV export.
+
+    Headers are at line 5. Date format: DD.MM.YY.
+    """
+    filepath = Path(filepath)
+    source_file = filepath.name
+
+    with open(filepath, encoding="utf-8") as fh:
+        lines = fh.readlines()
+
+    # Detect account type from first line
+    account_type = "individual"
+    if len(lines) > 0:
+        first_line = lines[0].lower()
+        if "girokonto" in first_line:
+            account_type = "individual"
+        elif "tagesgeld" in first_line:
+            account_type = "individual"  # DKB Tagesgeld is also individual usually
+
+    data_start = None
+    for i, line in enumerate(lines):
+        if "Buchungsdatum" in line:
+            data_start = i
+            break
+
+    if data_start is None:
+        raise ValueError(f"No data section found in {filepath}. Is this a DKB CSV export?")
+
+    data_lines = [line.rstrip("\n").replace("\ufeff", "") for line in lines[data_start:]]
+    reader = csv.DictReader(data_lines, delimiter=";")
+
+    transactions: list[RawTransaction] = []
+    for row in reader:
+        buchung = row.get("Buchungsdatum", "").strip()
+        if not buchung:
+            continue
+
+        amount_str = row.get("Betrag (€)", "0") or row.get("Betrag", "0")
+        try:
+            amount = _parse_german_amount(amount_str)
+        except ValueError:
+            continue
+
+        try:
+            # DKB uses DD.MM.YY
+            tx_date = datetime.strptime(buchung, "%d.%m.%y").date()
+        except ValueError:
+            continue
+
+        recipient = row.get("Zahlungsempfänger*in", "").strip() or row.get("Zahlungspflichtige*r", "").strip()
+        raw_purpose = row.get("Verwendungszweck", "").strip()
+
+        transactions.append(
+            RawTransaction(
+                date=tx_date,
+                recipient=recipient,
+                purpose=raw_purpose,
+                raw_purpose=raw_purpose,
+                amount=amount,
+                currency="EUR",
                 account_type=account_type,
                 source_file=source_file,
             )

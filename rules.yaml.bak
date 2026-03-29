@@ -1,0 +1,193 @@
+# FinTrack – Deterministic Categorization Rules
+# Rules are evaluated in order; first match wins.
+# 'match.recipient' and 'match.purpose' are case-insensitive regex patterns.
+# Both conditions must match if both are specified.
+
+# ── Income ─────────────────────────────────────────────────────────────────
+- match:
+    recipient: "Robert Bosch"
+  category: Income
+
+- match:
+    recipient: "Bundesagentur fur Arbeit|Familienkasse"
+  category: Income
+  sub_label: "Child Benefits"
+
+- match:
+    recipient: "Finanzamt"
+    purpose: "ERSTATT|Erstattung"
+  category: Income
+  sub_label: "Tax Refund"
+
+- match:
+    recipient: "Finanzamt"
+  category: Taxes
+
+- match:
+    recipient: "Stadt Renningen|STADTVERWALTUNG RENNINGEN"
+    purpose: "GRUNDST\\.B"
+  category: Taxes
+
+# ── Transfers ──────────────────────────────────────────────────────────────
+- match:
+    recipient: "Dennis Nienhueser|Dennis Nienhu.ser|Dr\\. Miriam|Nienhueser, Dr\\., Miriam|NIENHUESER"
+    purpose: "Regelbetrag|Uebertrag|Haushalt"
+  category: Transfers
+  sub_label: "Household Allowance"
+
+- match:
+    recipient: "Dennis Nienhueser|Dennis Nienhu.ser|Dr\\. Miriam|NIENHUESER|DENNIS NIENHU"
+  category: Transfers
+  sub_label: "Own Account"
+
+# ── Rent ───────────────────────────────────────────────────────────────────
+- match:
+    purpose: "Miete|Warmmiete|Kaltmiete|Betriebskosten"
+  category: Rent
+
+- match:
+    recipient: "Schnaidt|Vermieter|Hausverwaltung"
+  category: Rent
+
+# ── Utilities ──────────────────────────────────────────────────────────────
+- match:
+    recipient: "Octopus Energy|eprimo|Netze BW|Stadtwerke|EnBW"
+  category: Utilities
+
+- match:
+    recipient: "Landkreis B.blingen|Landratsamt|Müllgebühren|Abfall"
+  category: Utilities
+
+- match:
+    recipient: "Stadt Renningen|STADTVERWALTUNG RENNINGEN"
+    purpose: "WASSER|ABWASSER|Vorgangs"
+  category: Utilities
+
+# ── Groceries ──────────────────────────────────────────────────────────────
+- match:
+    recipient: "REWE|ALDI|EDEKA|LIDL|KAUFLAND|CAP MARKT|SPAR HOLZMANN|NETTO|NORMA|PENNY|S\\. Digits Payment|FRISCHEMAERKTE KAROW"
+  category: Groceries
+
+
+
+# ── Bakery ─────────────────────────────────────────────────────────────────
+- match:
+    recipient: "TROELSCH|SEHNE BACKWAREN|BAECKEREI|BAECKERHAUS VEIT|KONDITOREI STEIN|CAFE BAECKER|BAECKER.KONDITOREI|BACKWAREN"
+  category: Bakery
+
+# ── Dining ─────────────────────────────────────────────────────────────────
+- match:
+    recipient: "EUREST|RESTAURANT|GASTHAUS|PIZZERIA|SUSHI|BURGERKING|MCDONALDS|SUBWAY|NORDSEE|BRENNERO|AC LANTERNA|WAGNER HUETTE|ZUM MOENCHBERGER|LIEFERANDO"
+  category: Dining
+
+# ── Transport ──────────────────────────────────────────────────────────────
+- match:
+    recipient: "TUEV SUED|TÜV|AUTOWERKSTATT|TANKSTELLE|ARAL|SHELL|BP|ESSO|TOTAL|JET |A\\.T\\.U"
+  category: Transport
+
+- match:
+    recipient: "PARKSTER|PARKEN|PARKING"
+  category: Transport
+
+- match:
+    recipient: "DB FERNVERKEHR|Deutsche Bahn|FLIXBUS|VVS|MVG|KVV"
+  category: Transport
+
+# ── Childcare ──────────────────────────────────────────────────────────────
+- match:
+    recipient: "Kruemelkiste|Kinderbetreuung|KITA"
+  category: Childcare
+
+- match:
+    recipient: "Stadt Renningen|STADTVERWALTUNG RENNINGEN|STADTVERWALTUNG SCHORN"
+    purpose: "TAKKI|VOE|MUSIKSCHUL|FORSCHERFAB"
+  category: Childcare
+
+- match:
+    recipient: "KAUFFMANN"
+  category: Childcare
+
+# ── Health ─────────────────────────────────────────────────────────────────
+- match:
+    recipient: "APOTHEKE|Shop Apotheke|SCHUETZSCHE"
+  category: Health
+
+# ── Mortgage ───────────────────────────────────────────────────────────────
+- match:
+    recipient: "Allianz Lebensvers"
+  category: Mortgage
+
+# ── Insurance ──────────────────────────────────────────────────────────────
+- match:
+    recipient: "Alte Leipziger|ALLIANZ|HUK|AXA|ERGO|Versicherung|CONTINENTALE|EUROPA VERBUND"
+  category: Insurance
+
+# ── Hardware Store ─────────────────────────────────────────────────────────
+- match:
+    recipient: "OBI|HAGEBAU"
+  category: Hardware Store
+
+# ── Clothing ───────────────────────────────────────────────────────────────
+- match:
+    recipient: "FLAUSCHI UND FLECKI|SCHUHE|KLEIDUNG|H&M|ZARA|C&A|PRIMARK|DEICHMANN|ERNSTING S FAMILY"
+  category: Clothing
+
+# ── Memberships ────────────────────────────────────────────────────────────
+- match:
+    recipient: "ADAC|Sportverein"
+  category: Memberships
+
+# ── Subscriptions ──────────────────────────────────────────────────────────
+- match:
+    recipient: "Google Cloud|GOOGLE ONE|GOOGLE PLAY|Netflix|Spotify|Amazon Prime|AMAZON PAYMENTS"
+    purpose: "Prime|Abo|subscription|One|Cloud"
+  category: Subscriptions
+
+- match:
+    recipient: "AMAZON PAYMENTS|AMAZON EU"
+  category: Shopping
+
+- match:
+    recipient: "PayPal"
+  category: Shopping
+
+# ── Media & Comms ──────────────────────────────────────────────────────────
+- match:
+    recipient: "Vodafone|Telekom|1&1|O2|Unitymedia|Deutsche Glasfaser|Drillisch|sim\\.de|goneo|RUNDFUNK|ARD ZDF|DRadio"
+  category: Media & Comms
+
+# ── Travel ─────────────────────────────────────────────────────────────────
+- match:
+    recipient: "CAMPING|ADRIACAMPS|CAMPINGPLATZ|HOTEL|BOOKING\\.COM|AIRBNB|FERIENWOHNUNG|WILDPARK|TALSTATION|MPREIS"
+  category: Travel
+
+# ── Personal Care ────────────────────────────────────────────────────────
+- match:
+    recipient: "SALON LANDER|FRISEUR"
+  category: Personal Care
+
+# ── Cash ───────────────────────────────────────────────────────────────────
+- match:
+    recipient: "Bargeldauszahlung|GELDAUTOMAT|ATM"
+  category: Cash
+
+# ── Drugstore ────────────────────────────────────────────────────────────
+- match:
+    recipient: "DM-DROGERIE|VISA DM |dm drogerie|MUELLER"
+  category: Drugstore
+
+# ── Leisure ────────────────────────────────────────────────────────────────
+- match:
+    recipient: "DECATHLON|KAUF MICH|RADHAUS RENNINGEN"
+  category: Leisure
+
+# ── Home & Garden ──────────────────────────────────────────────────────────
+- match:
+    recipient: "IKEA|DEHNER|VerGeo|Frank Trautwein|Marohn.*Binder"
+  category: "Home & Garden"
+
+# ── Other ──────────────────────────────────────────────────────────────────
+- match:
+    recipient: "ING|VISA"
+    purpose: "ENTGELT"
+  category: Other

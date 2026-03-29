@@ -1,0 +1,129 @@
+- match:
+    recipient: Robert Bosch
+  category: Income
+- match:
+    recipient: Bundesagentur fur Arbeit|Familienkasse
+  category: Income
+  sub_label: Child Benefits
+- match:
+    recipient: Finanzamt
+    purpose: ERSTATT|Erstattung
+  category: Income
+  sub_label: Tax Refund
+- match:
+    recipient: Finanzamt
+  category: Taxes
+- match:
+    recipient: Stadt Renningen|STADTVERWALTUNG RENNINGEN
+    purpose: GRUNDST\.B
+  category: Taxes
+- match:
+    recipient: Dennis Nienhueser|Dennis Nienhu.ser|Dr\. Miriam|Nienhueser, Dr\., Miriam|NIENHUESER
+    purpose: Regelbetrag|Uebertrag|Haushalt
+  category: Transfers
+  sub_label: Household Allowance
+- match:
+    recipient: Dennis Nienhueser|Dennis Nienhu.ser|Dr\. Miriam|NIENHUESER|DENNIS NIENHU
+  category: Transfers
+  sub_label: Own Account
+- match:
+    purpose: Miete|Warmmiete|Kaltmiete|Betriebskosten
+  category: Rent
+- match:
+    recipient: Schnaidt|Vermieter|Hausverwaltung
+  category: Rent
+- match:
+    recipient: Octopus Energy|eprimo|Netze BW|Stadtwerke|EnBW
+  category: Utilities
+- match:
+    recipient: "Landkreis B.blingen|Landratsamt|M\xFCllgeb\xFChren|Abfall"
+  category: Utilities
+- match:
+    recipient: Stadt Renningen|STADTVERWALTUNG RENNINGEN
+    purpose: WASSER|ABWASSER|Vorgangs
+  category: Utilities
+- match:
+    recipient: REWE|ALDI|EDEKA|LIDL|KAUFLAND|CAP MARKT|SPAR HOLZMANN|NETTO|NORMA|PENNY|S\.
+      Digits Payment|FRISCHEMAERKTE KAROW
+  category: Groceries
+- match:
+    recipient: TROELSCH|SEHNE BACKWAREN|BAECKEREI|BAECKERHAUS VEIT|KONDITOREI STEIN|CAFE
+      BAECKER|BAECKER.KONDITOREI|BACKWAREN
+  category: Bakery
+- match:
+    recipient: EUREST|RESTAURANT|GASTHAUS|PIZZERIA|SUSHI|BURGERKING|MCDONALDS|SUBWAY|NORDSEE|BRENNERO|AC
+      LANTERNA|WAGNER HUETTE|ZUM MOENCHBERGER|LIEFERANDO
+  category: Dining
+- match:
+    recipient: "TUEV SUED|T\xDCV|AUTOWERKSTATT|TANKSTELLE|ARAL|SHELL|BP|ESSO|TOTAL|JET\
+      \ |A\\.T\\.U"
+  category: Transport
+- match:
+    recipient: PARKSTER|PARKEN|PARKING
+  category: Transport
+- match:
+    recipient: DB FERNVERKEHR|Deutsche Bahn|FLIXBUS|VVS|MVG|KVV
+  category: Transport
+- match:
+    recipient: Kruemelkiste|Kinderbetreuung|KITA
+  category: Childcare
+- match:
+    recipient: Stadt Renningen|STADTVERWALTUNG RENNINGEN|STADTVERWALTUNG SCHORN
+    purpose: TAKKI|VOE|MUSIKSCHUL|FORSCHERFAB
+  category: Childcare
+- match:
+    recipient: KAUFFMANN
+  category: Childcare
+- match:
+    recipient: APOTHEKE|Shop Apotheke|SCHUETZSCHE
+  category: Health
+- match:
+    recipient: Allianz Lebensvers
+  category: Mortgage
+- match:
+    recipient: Alte Leipziger|ALLIANZ|HUK|AXA|ERGO|Versicherung|CONTINENTALE|EUROPA
+      VERBUND
+  category: Insurance
+- match:
+    recipient: OBI|HAGEBAU
+  category: Hardware Store
+- match:
+    recipient: FLAUSCHI UND FLECKI|SCHUHE|KLEIDUNG|H&M|ZARA|C&A|PRIMARK|DEICHMANN|ERNSTING
+      S FAMILY
+  category: Clothing
+- match:
+    recipient: ADAC|Sportverein
+  category: Memberships
+- match:
+    recipient: Google Cloud|GOOGLE ONE|GOOGLE PLAY|Netflix|Spotify
+    purpose: Prime|Abo|subscription|One|Cloud
+  category: Subscriptions
+- match:
+    recipient: PayPal
+  category: Shopping
+- match:
+    recipient: Vodafone|Telekom|1&1|O2|Unitymedia|Deutsche Glasfaser|Drillisch|sim\.de|goneo|RUNDFUNK|ARD
+      ZDF|DRadio
+  category: Media & Comms
+- match:
+    recipient: CAMPING|ADRIACAMPS|CAMPINGPLATZ|HOTEL|BOOKING\.COM|AIRBNB|FERIENWOHNUNG|WILDPARK|TALSTATION|MPREIS
+  category: Travel
+- match:
+    recipient: SALON LANDER|FRISEUR
+  category: Personal Care
+- match:
+    recipient: Bargeldauszahlung|GELDAUTOMAT|ATM
+  category: Cash
+- match:
+    recipient: DM-DROGERIE|VISA DM |dm drogerie|MUELLER
+  category: Drugstore
+- match:
+    recipient: DECATHLON|KAUF MICH|RADHAUS RENNINGEN
+  category: Leisure
+- match:
+    recipient: IKEA|DEHNER|VerGeo|Frank Trautwein|Marohn.*Binder
+  category: Home & Garden
+- match:
+    recipient: ING|VISA
+    purpose: ENTGELT
+  category: Other

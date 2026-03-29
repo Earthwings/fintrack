@@ -48,27 +48,58 @@ def run_import(
     # Phase 1: Ingestion
     if filepath.suffix.lower() == ".pdf":
         from fintrack.pdf_parser import parse_ing_pdf
+
         raw_txs: list[RawTransaction] = parse_ing_pdf(filepath)
     else:
-        raw_txs: list[RawTransaction] = parse_ing_csv(filepath)
+        # Detect ING vs DKB
+        from fintrack.parser import parse_dkb_csv, parse_ing_csv
+
+        try:
+            with open(filepath, encoding="utf-8", errors="ignore") as f:
+                first_line = f.readline()
+                if "girokonto" in first_line.lower() or "tagesgeld" in first_line.lower():
+                    raw_txs = parse_dkb_csv(filepath)
+                else:
+                    raw_txs = parse_ing_csv(filepath)
+        except Exception:
+            raw_txs = parse_ing_csv(filepath)
 
     new_txs: list[Transaction] = []
     for raw in raw_txs:
-        # Check for duplicate
-        exists = (
+        # Heuristic duplicate check
+        # Match by date and amount (primary filters)
+        candidates = (
             session.query(Transaction)
             .filter_by(
                 date=raw.date,
-                recipient=raw.recipient,
                 amount=raw.amount,
-                account_type=raw.account_type,
             )
-            .first()
+            .all()
         )
 
-        if exists:
+        is_dup = False
+        for cand in candidates:
+            # Check for exact matches first
+            if cand.recipient == raw.recipient and cand.account_type == raw.account_type:
+                is_dup = True
+                break
+
+            # Heuristic: if recipient or purpose match significantly
+            r1 = raw.recipient.lower()
+            r2 = cand.recipient.lower()
+            if r1 in r2 or r2 in r1:
+                is_dup = True
+                break
+
+            p1 = raw.purpose.lower()
+            p2 = cand.purpose.lower()
+            if p1 and p2 and (p1 in p2 or p2 in p1):
+                is_dup = True
+                break
+
+        if is_dup:
             result.skipped_duplicates += 1
-            logger.debug("Duplicate skipped: %s %s %s", raw.date, raw.recipient, raw.amount)
+            logger.debug("Duplicate (heuristic) skipped: %s %s %s", raw.date, raw.recipient, raw.amount)
             continue
 
         tx = Transaction(
