@@ -43,6 +43,7 @@ def _setup(config_path: str = "config.yaml") -> dict:
 def imp(
     path: Path = typer.Argument(..., help="CSV file or directory to import"),
     config: str = typer.Option("config.yaml", help="Config file path"),
+    no_llm: bool = typer.Option(False, "--no-llm", help="Skip AI categorization and anomaly detection"),
 ) -> None:
     """Import transactions from an ING CSV file or directory."""
     cfg = _setup(config)
@@ -75,6 +76,7 @@ def imp(
                     model=model,
                     base_url=base_url,
                     anomaly_threshold=threshold,
+                    skip_llm=no_llm,
                 )
             total_imported += result.imported
             total_skipped += result.skipped_duplicates

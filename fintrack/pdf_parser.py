@@ -28,8 +28,16 @@ def _parse_date(value: str) -> date:
 
 def _detect_account_type(text: str) -> str:
     """Derive account_type from the PDF header text."""
+    text_lower = text.lower()
+    if "extra-konto" in text_lower:
+        return "savings"
+    if "scalable-konto" in text_lower or "smart-konto" in text_lower:
+        return "smart"
+    if "sparkonten" in text_lower or "jahres-kontoauszug" in text_lower:
+        return "child"
+    
     # Joint account usually has both names or specifically "Girokonto Dennis Miri"
-    if re.search(r"miri", text, re.IGNORECASE):
+    if "miri" in text_lower:
         return "joint"
     return "individual"
 
@@ -42,13 +50,19 @@ def parse_ing_pdf(filepath: str | Path) -> list[RawTransaction]:
     try:
         text = subprocess.check_output(["pdftotext", "-layout", str(filepath), "-"], encoding="utf-8")
     except subprocess.CalledProcessError as e:
-        raise RuntimeError(f"Failed to run pdftotext on {filepath}: {e}")
+        # Some PDFs might be encrypted or corrupted
+        logger.error(f"Failed to run pdftotext on {filepath}: {e}")
+        return []
 
     lines = text.splitlines()
 
     # --- Extract metadata ---
     header_section = "\n".join(lines[:30])
     account_type = _detect_account_type(header_section)
+
+    if account_type == "smart":
+        logger.info(f"Ignoring Smart/Scalable account statement: {source_file}")
+        return []
 
     transactions: list[RawTransaction] = []
     
@@ -57,11 +71,19 @@ def parse_ing_pdf(filepath: str | Path) -> list[RawTransaction]:
     # regex for amount at end of line (at least 20 spaces after text normally due to -layout)
     amount_re = re.compile(r"\s+([-+]?\d{1,3}(?:\.\d{3})*,\d{2})\s*$")
 
+    footer_keys = ["Saldo", "IBAN", "Seite", "Abschluss", "ING-DiBa AG", "Theodor-Heuss", "AG Frankfurt", "Internet: www.ing.de"]
     current_tx: dict | None = None
 
     for line in lines:
         line_content = line.strip()
         if not line_content:
+            continue
+
+        # Check for footer/saldo lines early
+        if any(k in line for k in footer_keys):
+            if current_tx:
+                transactions.append(_finalize_tx(current_tx, account_type, source_file))
+                current_tx = None
             continue
 
         # Check for start of a new transaction
@@ -96,14 +118,6 @@ def parse_ing_pdf(filepath: str | Path) -> list[RawTransaction]:
                     if remaining:
                         current_tx["lines"].append(remaining)
         elif current_tx:
-            # Check if this line is a "Saldo" line or footer, which ends the transaction block
-            # Common footer elements in ING PDF
-            footer_keys = ["Saldo", "IBAN", "Seite", "Abschluss", "ING-DiBa AG", "Theodor-Heuss", "AG Frankfurt", "Internet: www.ing.de"]
-            if any(k in line for k in footer_keys):
-                transactions.append(_finalize_tx(current_tx, account_type, source_file))
-                current_tx = None
-                continue
-            
             # Append line to purpose/recipient
             current_tx["lines"].append(line_content)
 

@@ -35,6 +35,7 @@ def run_import(
     model: str = "llama3.2:3b",
     base_url: str = "http://localhost:11434",
     anomaly_threshold: float = 200.0,
+    skip_llm: bool = False,
 ) -> ImportResult:
     """Run the full 5-phase pipeline on a single CSV file."""
     result = ImportResult()
@@ -95,7 +96,7 @@ def run_import(
 
     # Phase 3: LLM for remaining
     unmatched = [tx for tx in new_txs if tx.status != "auto_categorized"]
-    if unmatched:
+    if unmatched and not skip_llm:
         from rich.progress import (
             BarColumn,
             Progress,
@@ -141,7 +142,7 @@ def run_import(
 
     # Phase 4: Anomaly detection (all new txs with a category)
     valid_txs = [tx for tx in new_txs if tx.category is not None]
-    if valid_txs:
+    if valid_txs and not skip_llm:
         from rich.progress import (
             BarColumn,
             Progress,
