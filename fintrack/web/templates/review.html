@@ -24,7 +24,7 @@
   {% for tx in transactions %}
   <div class="review-card {% if tx.is_anomaly %}anomaly{% endif %}">
     <div class="tx-header">
-      <span class="tx-date">{{ tx.date.strftime('%d.%m.%Y') }}</span>
+      <span class="tx-date">{{ tx.date.strftime('%d.%m.%y') }}</span>
       <span class="tx-amount {% if tx.amount < 0 %}negative{% else %}positive{% endif %}">
         {{ "%+.2f"|format(tx.amount) }} €
       </span>

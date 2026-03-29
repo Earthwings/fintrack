@@ -46,7 +46,7 @@
     {% for tx in transactions %}
     <div class="tx-row {% if tx.is_anomaly %}anomaly-row{% endif %}">
       <input type="checkbox" name="tx_ids" value="{{ tx.id }}" class="tx-checkbox" onchange="updateSelection()">
-      <span class="tx-date-sm">{{ tx.date.strftime('%d.%m') }}</span>
+      <span class="tx-date-sm">{{ tx.date.strftime('%d.%m.%y') }}</span>
       <div class="tx-details">
         <div class="tx-recipient-sm">{{ tx.recipient[:35] }}</div>
         {% if tx.purpose %}
