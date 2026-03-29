@@ -401,7 +401,10 @@ async def edit_page(request: Request, tx_id: int):
             "trip_tags": trip_tags,
             "translations": TRANSLATIONS,
             "review_count": review_count,
-            "filters": {},
+            "filters": {"q": "", "min_amount": "", "max_amount": ""},
+            "total": 1,
+            "page": 1,
+            "page_size": 20,
         },
     )
 
