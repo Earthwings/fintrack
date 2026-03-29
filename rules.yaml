@@ -28,6 +28,15 @@
     purpose: "GRUNDST\\.B"
   category: Taxes
 
+# ── Rent ───────────────────────────────────────────────────────────────────
+- match:
+    recipient: "Margrit|Schnaidt|Vermieter|Hausverwaltung"
+  category: Rent
+
+- match:
+    purpose: "Miete|Warmmiete|Kaltmiete|Betriebskosten"
+  category: Rent
+
 # ── Transfers ──────────────────────────────────────────────────────────────
 - match:
     recipient: "Dennis Nienhueser|Dennis Nienhu.ser|Dr\\. Miriam|Nienhueser, Dr\\., Miriam|NIENHUESER"
@@ -39,15 +48,6 @@
     recipient: "Dennis Nienhueser|Dennis Nienhu.ser|Dr\\. Miriam|NIENHUESER|DENNIS NIENHU"
   category: Transfers
   sub_label: "Own Account"
-
-# ── Rent ───────────────────────────────────────────────────────────────────
-- match:
-    purpose: "Miete|Warmmiete|Kaltmiete|Betriebskosten"
-  category: Rent
-
-- match:
-    recipient: "Schnaidt|Vermieter|Hausverwaltung"
-  category: Rent
 
 # ── Utilities ──────────────────────────────────────────────────────────────
 - match:
