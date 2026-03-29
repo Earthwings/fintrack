@@ -15,7 +15,7 @@ from fastapi import FastAPI, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import extract, func
+from sqlalchemy import extract, func, or_
 
 from fintrack.categories import CATEGORIES, SUB_LABELS
 from fintrack.db import get_session, init_db
@@ -160,36 +160,55 @@ async def dashboard(
 
 
 @app.get("/transactions", response_class=HTMLResponse)
-async def transactions(
+async def transactions_page(
     request: Request,
     page: int = 1,
-    month: Optional[str] = None,
-    account: Optional[str] = None,
-    category: Optional[str] = None,
-    status: Optional[str] = None,
-    trip_tag: Optional[str] = None,
+    month: str | None = None,
+    account: str | None = None,
+    category: str | None = None,
+    status: str | None = None,
+    trip_tag: str | None = None,
+    q: str | None = None,
+    min_amount: float | None = None,
+    max_amount: float | None = None,
 ):
     session = get_session()
     PAGE_SIZE = 50
-    q = session.query(Transaction)
+    query = session.query(Transaction)
+
+    if q:
+        search_filter = or_(
+            Transaction.recipient.ilike(f"%{q}%"), Transaction.purpose.ilike(f"%{q}%")
+        )
+        query = query.filter(search_filter)
+
+    if min_amount is not None:
+        query = query.filter(Transaction.amount >= min_amount)
+    if max_amount is not None:
+        query = query.filter(Transaction.amount <= max_amount)
 
     if month:
         year_m, m_m = map(int, month.split("-"))
-        q = q.filter(
+        query = query.filter(
             extract("year", Transaction.date) == year_m,
             extract("month", Transaction.date) == m_m,
         )
     if account:
-        q = q.filter(Transaction.account_type == account)
+        query = query.filter(Transaction.account_type == account)
     if category:
-        q = q.filter(Transaction.category == category)
+        query = query.filter(Transaction.category == category)
     if status:
-        q = q.filter(Transaction.status == status)
+        query = query.filter(Transaction.status == status)
     if trip_tag:
-        q = q.filter(Transaction.trip_tag == trip_tag)
+        query = query.filter(Transaction.trip_tag == trip_tag)
 
-    total = q.count()
-    txs = q.order_by(Transaction.date.desc()).offset((page - 1) * PAGE_SIZE).limit(PAGE_SIZE).all()
+    total = query.count()
+    txs = (
+        query.order_by(Transaction.date.desc())
+        .offset((page - 1) * PAGE_SIZE)
+        .limit(PAGE_SIZE)
+        .all()
+    )
     review_count = _review_count(session)
     trip_tags = [
         t[0]
@@ -216,6 +235,9 @@ async def transactions(
                 "category": category,
                 "status": status,
                 "trip_tag": trip_tag,
+                "q": q,
+                "min_amount": min_amount,
+                "max_amount": max_amount,
             },
             "trip_tags": trip_tags,
             "review_count": review_count,
@@ -224,15 +246,33 @@ async def transactions(
 
 
 @app.get("/review", response_class=HTMLResponse)
-async def review_page(request: Request, page: int = 1):
+async def review_page(
+    request: Request,
+    page: int = 1,
+    q: str | None = None,
+    min_amount: float | None = None,
+    max_amount: float | None = None,
+):
     session = get_session()
     PAGE_SIZE = 20
-    q = session.query(Transaction).filter(
+    query = session.query(Transaction).filter(
         (Transaction.status == "needs_review") | (Transaction.is_anomaly == True)  # noqa: E712
     )
-    total = q.count()
+
+    if q:
+        search_filter = or_(
+            Transaction.recipient.ilike(f"%{q}%"), Transaction.purpose.ilike(f"%{q}%")
+        )
+        query = query.filter(search_filter)
+
+    if min_amount is not None:
+        query = query.filter(Transaction.amount >= min_amount)
+    if max_amount is not None:
+        query = query.filter(Transaction.amount <= max_amount)
+
+    total = query.count()
     txs = (
-        q.order_by(Transaction.date.desc())
+        query.order_by(Transaction.date.desc())
         .offset((page - 1) * PAGE_SIZE)
         .limit(PAGE_SIZE)
         .all()
