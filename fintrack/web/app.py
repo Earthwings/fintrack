@@ -169,9 +169,18 @@ async def transactions_page(
     status: str | None = None,
     trip_tag: str | None = None,
     q: str | None = None,
-    min_amount: float | None = None,
-    max_amount: float | None = None,
+    min_amount: str | None = None,
+    max_amount: str | None = None,
 ):
+    try:
+        min_amount_f = float(min_amount) if min_amount else None
+    except ValueError:
+        min_amount_f = None
+    try:
+        max_amount_f = float(max_amount) if max_amount else None
+    except ValueError:
+        max_amount_f = None
+
     session = get_session()
     PAGE_SIZE = 50
     query = session.query(Transaction)
@@ -182,10 +191,10 @@ async def transactions_page(
         )
         query = query.filter(search_filter)
 
-    if min_amount is not None:
-        query = query.filter(Transaction.amount >= min_amount)
-    if max_amount is not None:
-        query = query.filter(Transaction.amount <= max_amount)
+    if min_amount_f is not None:
+        query = query.filter(Transaction.amount >= min_amount_f)
+    if max_amount_f is not None:
+        query = query.filter(Transaction.amount <= max_amount_f)
 
     if month:
         year_m, m_m = map(int, month.split("-"))
@@ -250,9 +259,18 @@ async def review_page(
     request: Request,
     page: int = 1,
     q: str | None = None,
-    min_amount: float | None = None,
-    max_amount: float | None = None,
+    min_amount: str | None = None,
+    max_amount: str | None = None,
 ):
+    try:
+        min_amount_f = float(min_amount) if min_amount else None
+    except ValueError:
+        min_amount_f = None
+    try:
+        max_amount_f = float(max_amount) if max_amount else None
+    except ValueError:
+        max_amount_f = None
+
     session = get_session()
     PAGE_SIZE = 20
     query = session.query(Transaction).filter(
@@ -265,10 +283,10 @@ async def review_page(
         )
         query = query.filter(search_filter)
 
-    if min_amount is not None:
-        query = query.filter(Transaction.amount >= min_amount)
-    if max_amount is not None:
-        query = query.filter(Transaction.amount <= max_amount)
+    if min_amount_f is not None:
+        query = query.filter(Transaction.amount >= min_amount_f)
+    if max_amount_f is not None:
+        query = query.filter(Transaction.amount <= max_amount_f)
 
     total = query.count()
     txs = (
