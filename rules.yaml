@@ -129,7 +129,6 @@
 # ── Subscriptions ──────────────────────────────────────────────────────────
 - match:
     recipient: "Google Cloud|GOOGLE ONE|GOOGLE PLAY|Netflix|Spotify"
-    purpose: "Prime|Abo|subscription|One|Cloud"
   category: Subscriptions
 
 - match:
