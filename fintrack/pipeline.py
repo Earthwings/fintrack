@@ -45,7 +45,11 @@ def run_import(
     amazon_history = parse_amazon_history(data_dir)
 
     # Phase 1: Ingestion
-    raw_txs: list[RawTransaction] = parse_ing_csv(filepath)
+    if filepath.suffix.lower() == ".pdf":
+        from fintrack.pdf_parser import parse_ing_pdf
+        raw_txs: list[RawTransaction] = parse_ing_pdf(filepath)
+    else:
+        raw_txs: list[RawTransaction] = parse_ing_csv(filepath)
 
     new_txs: list[Transaction] = []
     for raw in raw_txs:

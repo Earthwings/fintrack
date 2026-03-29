@@ -52,27 +52,39 @@ def imp(
     threshold = cfg.get("anomaly_detection", {}).get("joint_account_threshold_eur", 200.0)
 
     rules = load_rules("rules.yaml")
-    files = list(path.glob("*.csv")) if path.is_dir() else [path]
+    files = []
+    if path.is_dir():
+        for ext in ["*.csv", "*.pdf"]:
+            files.extend(list(path.glob(ext)))
+    else:
+        files = [path]
 
     total_imported = total_skipped = total_auto = total_llm = total_review = total_anomalies = 0
 
-    for csv_file in files:
-        console.print(f"[cyan]Importing[/cyan] {csv_file.name}...")
-        with get_session() as session:
-            result = run_import(
-                csv_file,
-                session,
-                rules,
-                model=model,
-                base_url=base_url,
-                anomaly_threshold=threshold,
-            )
-        total_imported += result.imported
-        total_skipped += result.skipped_duplicates
-        total_auto += result.auto_categorized
-        total_llm += result.llm_categorized
-        total_review += result.needs_review
-        total_anomalies += result.anomalies
+    for f in files:
+        if "amazon" in f.name.lower():
+            continue
+            
+        console.print(f"[cyan]Importing[/cyan] {f.name}...")
+        try:
+            with get_session() as session:
+                result = run_import(
+                    f,
+                    session,
+                    rules,
+                    model=model,
+                    base_url=base_url,
+                    anomaly_threshold=threshold,
+                )
+            total_imported += result.imported
+            total_skipped += result.skipped_duplicates
+            total_auto += result.auto_categorized
+            total_llm += result.llm_categorized
+            total_review += result.needs_review
+            total_anomalies += result.anomalies
+        except ValueError as e:
+            console.print(f"[red]Skipped {f.name}: {e}[/red]")
+            continue
 
     console.print(
         f"\n[green]✓[/green] {total_imported} imported · "
