@@ -67,7 +67,8 @@ def get_amazon_context(
     Matches by amount (absolute match) and date (within window).
     """
     # Use absolute amount for matching as bank tx is negative but Amazon payment in CSV is positive
-    abs_tx_amount = abs(tx_amount)
+    # Cast to float because Numeric column might return Decimal
+    abs_tx_amount = float(abs(tx_amount))
 
     best_match = None
     min_days_diff = window_days + 1
