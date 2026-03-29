@@ -8,6 +8,7 @@ from pathlib import Path
 
 from sqlalchemy.orm import Session
 
+from fintrack.amazon import get_amazon_context, parse_amazon_history
 from fintrack.anomaly import detect_anomaly
 from fintrack.llm import llm_categorize
 from fintrack.models import Transaction
@@ -38,6 +39,10 @@ def run_import(
     """Run the full 5-phase pipeline on a single CSV file."""
     result = ImportResult()
     filepath = Path(filepath)
+
+    # Phase 0: Prep context (Amazon history etc.)
+    data_dir = filepath.parent
+    amazon_history = parse_amazon_history(data_dir)
 
     # Phase 1: Ingestion
     raw_txs: list[RawTransaction] = parse_ing_csv(filepath)
@@ -105,6 +110,11 @@ def run_import(
         ) as progress:
             task_llm = progress.add_task("[cyan]KI Kategorisierung", total=len(unmatched))
             for tx in unmatched:
+                amazon_context = None
+                recipient_lower = tx.recipient.lower()
+                if "amazon" in recipient_lower or "amzn" in recipient_lower:
+                    amazon_context = get_amazon_context(amazon_history, tx.date, tx.amount)
+
                 category = llm_categorize(
                     tx.recipient,
                     tx.purpose,
@@ -112,6 +122,7 @@ def run_import(
                     session,
                     model=model,
                     base_url=base_url,
+                    amazon_context=amazon_context,
                 )
                 if category:
                     tx.category = category

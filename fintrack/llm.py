@@ -28,7 +28,9 @@ Rules:
 """.format(categories="\n".join(f"- {c}" for c in CATEGORIES))
 
 
-def _build_prompt(recipient: str, purpose: str, examples: list[Transaction]) -> str:
+def _build_prompt(
+    recipient: str, purpose: str, examples: list[Transaction], amazon_context: Optional[str] = None
+) -> str:
     lines = []
 
     if examples:
@@ -43,6 +45,9 @@ def _build_prompt(recipient: str, purpose: str, examples: list[Transaction]) -> 
     lines.append("Now categorize this transaction:")
     lines.append(f"Recipient: {recipient}")
     lines.append(f"Purpose: {purpose}")
+    if amazon_context:
+        lines.append(f"\nNote: This is an Amazon order matching these items:\n{amazon_context}")
+
     lines.append("\nRespond with only the category name.")
     return "\n".join(lines)
 
@@ -73,13 +78,14 @@ def llm_categorize(
     session: Session,
     model: str = "llama3.2:3b",
     base_url: str = "http://localhost:11434",
+    amazon_context: Optional[str] = None,
 ) -> Optional[str]:
     """
     Ask the LLM to categorize a transaction.
     Returns a valid category string, or None on failure.
     """
     examples = _fetch_similar(session, recipient, purpose)
-    prompt = _build_prompt(recipient, raw_purpose or purpose, examples)
+    prompt = _build_prompt(recipient, raw_purpose or purpose, examples, amazon_context)
 
     try:
         client = ollama.Client(host=base_url)
