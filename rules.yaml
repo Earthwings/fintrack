@@ -65,7 +65,7 @@
 
 # ── Groceries ──────────────────────────────────────────────────────────────
 - match:
-    recipient: "REWE|ALDI|EDEKA|LIDL|KAUFLAND|CAP MARKT|SPAR HOLZMANN|NETTO|NORMA|PENNY|S\\. Digits Payment|FRISCHEMAERKTE KAROW"
+    recipient: "REWE|ALDI|EDEKA|LIDL|KAUFLAND|CAP MARKT|SPAR HOLZMANN|NETTO|NORMA|PENNY|S\\. Digits Payment|FRISCHEMAERKTE KAROW|Braun GbR Biohof"
   category: Groceries
 
 
