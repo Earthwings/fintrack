@@ -37,17 +37,6 @@
     purpose: "Miete|Warmmiete|Kaltmiete|Betriebskosten"
   category: Rent
 
-# ── Transfers ──────────────────────────────────────────────────────────────
-- match:
-    recipient: "Dennis Nienhueser|Dennis Nienhu.ser|Dr\\. Miriam|Nienhueser, Dr\\., Miriam|NIENHUESER"
-    purpose: "Regelbetrag|Uebertrag|Haushalt"
-  category: Transfers
-  sub_label: "Household Allowance"
-
-- match:
-    recipient: "Dennis Nienhueser|Dennis Nienhu.ser|Dr\\. Miriam|NIENHUESER|DENNIS NIENHU"
-  category: Transfers
-  sub_label: "Own Account"
 
 # ── Utilities ──────────────────────────────────────────────────────────────
 - match:
@@ -181,6 +170,18 @@
 - match:
     recipient: "IKEA|DEHNER|VerGeo|Frank Trautwein|Marohn.*Binder"
   category: "Home & Garden"
+
+# ── Transfers ──────────────────────────────────────────────────────────────
+- match:
+    recipient: "Dennis Nienhueser|Dennis Nienhu.ser|Dr\\. Miriam|Nienhueser, Dr\\., Miriam|NIENHUESER"
+    purpose: "Regelbetrag|Uebertrag|Haushalt"
+  category: Transfers
+  sub_label: "Household Allowance"
+
+- match:
+    recipient: "Dennis Nienhueser|Dennis Nienhu.ser|Dr\\. Miriam|NIENHUESER|DENNIS NIENHU"
+  category: Transfers
+  sub_label: "Own Account"
 
 # ── Other ──────────────────────────────────────────────────────────────────
 - match:
