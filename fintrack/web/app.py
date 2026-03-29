@@ -320,6 +320,11 @@ async def review_page(
             "page": page,
             "total": total,
             "page_size": PAGE_SIZE,
+            "filters": {
+                "q": q,
+                "min_amount": min_amount,
+                "max_amount": max_amount,
+            },
         },
     )
 
@@ -396,6 +401,7 @@ async def edit_page(request: Request, tx_id: int):
             "trip_tags": trip_tags,
             "translations": TRANSLATIONS,
             "review_count": review_count,
+            "filters": {},
         },
     )
 
