@@ -270,5 +270,81 @@ def apply_rules_cmd(
     console.print(f"  {updated} wurden (neu) kategorisiert durch rules.yaml.")
 
 
+@app.command(name="reprocess-amazon")
+def reprocess_amazon(
+    all: bool = typer.Option(False, "--all", help="Reprocess even manually corrected transactions"),
+    config: str = typer.Option("config.yaml", help="Config file path"),
+) -> None:
+    """Re-categorize Amazon transactions using order history context."""
+    cfg = _setup(config)
+    ollama_cfg = cfg.get("ollama", {})
+    model = ollama_cfg.get("model", "llama3.2:3b")
+    base_url = ollama_cfg.get("base_url", "http://localhost:11434")
+
+    session = get_session()
+
+    # Identify Amazon transactions
+    query = session.query(Transaction).filter(
+        (Transaction.recipient.ilike("%amazon%")) | (Transaction.recipient.ilike("%amzn%"))
+    )
+    if not all:
+        query = query.filter(Transaction.status != "manual_correction")
+
+    txs = query.all()
+    if not txs:
+        console.print("[yellow]Keine passenden Amazon-Buchungen gefunden.[/yellow]")
+        return
+
+    from rich.progress import (
+        BarColumn,
+        Progress,
+        SpinnerColumn,
+        TextColumn,
+        TimeRemainingColumn,
+    )
+
+    from fintrack.amazon import get_amazon_context, parse_amazon_history
+    from fintrack.llm import llm_categorize
+
+    # Assuming 'data' directory relative to project root
+    history = parse_amazon_history("data")
+
+    console.print(f"[cyan]Verarbeite {len(txs)} Amazon-Buchungen...[/cyan]")
+
+    with Progress(
+        SpinnerColumn(),
+        TextColumn("[progress.description]{task.description}"),
+        BarColumn(),
+        TextColumn("[progress.percentage]{task.percentage:>3.0f}%"),
+        TimeRemainingColumn(),
+    ) as progress:
+        task = progress.add_task("KI Analyse", total=len(txs))
+        updated = 0
+        for tx in txs:
+            amazon_context = get_amazon_context(history, tx.date, tx.amount)
+
+            category = llm_categorize(
+                tx.recipient,
+                tx.purpose,
+                tx.raw_purpose or "",
+                session,
+                model=model,
+                base_url=base_url,
+                amazon_context=amazon_context,
+            )
+            if category:
+                tx.category = category
+                tx.status = "llm_categorized"
+                # Clear anomaly flag during re-categorization
+                tx.is_anomaly = False
+                tx.anomaly_reason = None
+                updated += 1
+            progress.advance(task)
+
+        session.commit()
+
+    console.print(f"[green]✓[/green] {updated} Amazon-Buchungen neu kategorisiert.")
+
+
 if __name__ == "__main__":
     app()
