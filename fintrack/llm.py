@@ -24,6 +24,8 @@ Rules:
 - Respond with ONLY the category name, nothing else.
 - Do not explain your reasoning.
 - Do not add punctuation or quotes.
+- If order details are provided (e.g. for Amazon), use them to find the most specific category.
+- Only use 'Shopping' if no other specific category (like 'Home & Garden', 'Leisure', 'Electronics', etc.) fits.
 - If unsure, respond with: Other
 """.format(categories="\n".join(f"- {c}" for c in CATEGORIES))
 
@@ -54,20 +56,35 @@ def _build_prompt(
 
 def _fetch_similar(session: Session, recipient: str, purpose: str) -> list[Transaction]:
     """RAG: retrieve past transactions with the same recipient (or similar purpose)."""
-    rows = (
-        session.query(Transaction)
-        .filter(
-            Transaction.category.isnot(None),
-            Transaction.recipient.ilike(f"%{recipient[:20]}%"),
-        )
-        .order_by(
-            # Prefer manual corrections for highest-quality few-shot examples
-            Transaction.status.desc(),
-            Transaction.date.desc(),
-        )
-        .limit(5)
-        .all()
+    # For Amazon, we want to find examples that were categorized more specifically than just "Shopping"
+    is_amazon = "amazon" in recipient.lower() or "amzn" in recipient.lower()
+
+    query = session.query(Transaction).filter(
+        Transaction.category.isnot(None),
+        Transaction.recipient.ilike(f"%{recipient[:20]}%"),
     )
+
+    if is_amazon:
+        # ONLY use examples that were categorized more specifically than "Shopping"
+        # If none exist, return zero examples so the LLM relies on rules + context
+        rows = (
+            query.filter(Transaction.category != "Shopping")
+            .order_by(
+                Transaction.status.desc(),
+                Transaction.date.desc(),
+            )
+            .limit(5)
+            .all()
+        )
+    else:
+        rows = (
+            query.order_by(
+                Transaction.status.desc(),
+                Transaction.date.desc(),
+            )
+            .limit(5)
+            .all()
+        )
     return rows
 
 
