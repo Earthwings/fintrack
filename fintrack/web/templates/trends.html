@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block title %}Trends – FinTrack{% endblock %}
+{% block content %}
+
+<div class="page-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem; flex-wrap: wrap; gap: 1rem;">
+  <div>
+    <h1 style="margin-bottom: 0;">{{ chart_icon }} Trends</h1>
+    <p class="subtitle" style="margin-top: 0;">
+      {% if selected_period == '12m' %}Entwicklung der letzten 12 Monate
+      {% elif selected_period == 'all' %}Gesamter Zeitraum
+      {% else %}Jahr {{ selected_period }}
+      {% endif %}
+    </p>
+  </div>
+  
+  <form id="filter-form" action="/trends" method="get" style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
+    <select name="period" class="select-cat" onchange="this.form.submit()" style="min-width: 160px;">
+      <option value="12m" {% if selected_period == '12m' %}selected{% endif %}>Letzte 12 Monate</option>
+      <option value="all" {% if selected_period == 'all' %}selected{% endif %}>Alle Daten</option>
+      {% if available_years %}
+      <optgroup label="Jahre">
+        {% for y in available_years %}
+        <option value="{{ y }}" {% if selected_period == (y|string) %}selected{% endif %}>Jahr {{ y }}</option>
+        {% endfor %}
+      </optgroup>
+      {% endif %}
+    </select>
+
+    <select name="category" class="select-cat" onchange="this.form.submit()" style="min-width: 200px;">
+      <option value="">Gesamtausgaben</option>
+      {% for cat in categories %}
+      <option value="{{ cat }}" {% if cat == selected_category %}selected{% endif %}>
+        {{ cat | icon }} {{ cat | t }}
+      </option>
+      {% endfor %}
+    </select>
+
+    <label style="display: flex; align-items: center; gap: 0.4rem; cursor: pointer; color: var(--text-dim); font-size: 0.85rem; margin-left: 0.5rem;">
+      <input type="checkbox" name="show_transfers" value="true" {% if show_transfers %}checked{% endif %} onchange="this.form.submit()">
+      Kredite & Umbuchungen
+    </label>
+  </form>
+</div>
+
+<section class="card" style="padding: 1.5rem; background: var(--surface); margin-bottom: 2rem;">
+  <div style="position: relative; height: 350px; width: 100%;">
+    <canvas id="trendChart"></canvas>
+  </div>
+</section>
+
+<!-- Chart.js CDN -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  const ctx = document.getElementById('trendChart').getContext('2d');
+  
+  // Safe color parsing, default to violet if not set or dynamic variable
+  let barColor = '{{ chart_color }}';
+  if (barColor.includes('var(')) {
+      barColor = '#6c63ff'; // Default accent
+  }
+
+  const labels = {{ labels | safe }};
+  const data = {{ data_points | safe }};
+  const rawDates = {{ raw_dates | safe }};
+  const txPreviews = {{ tx_previews | safe }};
+  const selectedCategory = "{{ selected_category }}";
+  const showTransfers = {{ 'true' if show_transfers else 'false' }};
+  
+  new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: labels,
+      datasets: [{
+        label: 'Betrag in €',
+        data: data,
+        backgroundColor: barColor + 'E6', // 90% opacity
+        hoverBackgroundColor: barColor,
+        borderColor: barColor,
+        borderWidth: 1,
+        borderRadius: 6
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      onClick: (event, elements) => {
+        if (elements.length > 0) {
+          const index = elements[0].index;
+          const date = rawDates[index];
+          let url = `/transactions?month=${date}&show_transfers=${showTransfers}`;
+          if (selectedCategory) {
+            url += `&category=${encodeURIComponent(selectedCategory)}`;
+          }
+          window.location.href = url;
+        }
+      },
+      onHover: (event, elements) => {
+        event.native.target.style.cursor = elements.length > 0 ? 'pointer' : 'default';
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#232636',
+          titleColor: '#e2e8f0',
+          bodyColor: '#e2e8f0',
+          borderColor: '#2e3147',
+          borderWidth: 1,
+          padding: 12,
+          displayColors: false,
+          callbacks: {
+            label: function(context) {
+              const val = parseFloat(context.parsed.y).toLocaleString('de-DE', {style: 'currency', currency: 'EUR'});
+              return 'Gesamt: ' + val;
+            },
+            afterBody: function(tooltipItems) {
+              const index = tooltipItems[0].dataIndex;
+              const date = rawDates[index];
+              const txs = txPreviews[date] || [];
+              if (txs.length === 0) return '';
+              
+              let lines = ['\nTop Buchungen:'];
+              txs.forEach(tx => {
+                const amt = tx.amount.toLocaleString('de-DE', {minimumFractionDigits: 2});
+                lines.push(`• ${tx.date} ${tx.recipient}: ${amt} €`);
+              });
+              return lines.join('\n');
+            },
+            footer: function() {
+              return '\nKlicken für Details';
+            }
+          },
+          footerFont: { size: 10, weight: 'normal' },
+          footerColor: '#94a3b8'
+        }
+      },
+      scales: {
+        y: {
+          beginAtZero: true,
+          grid: { color: '#2e3147' },
+          ticks: { color: '#94a3b8' }
+        },
+        x: {
+          grid: { display: false },
+          ticks: { color: '#94a3b8', font: {size: 11} }
+        }
+      }
+    }
+  });
+</script>
+
+{% endblock %}

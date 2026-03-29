@@ -224,14 +224,17 @@ async def transactions(
 
 
 @app.get("/review", response_class=HTMLResponse)
-async def review_page(request: Request):
+async def review_page(request: Request, page: int = 1):
     session = get_session()
+    PAGE_SIZE = 20
+    q = session.query(Transaction).filter(
+        (Transaction.status == "needs_review") | (Transaction.is_anomaly == True)  # noqa: E712
+    )
+    total = q.count()
     txs = (
-        session.query(Transaction)
-        .filter(
-            (Transaction.status == "needs_review") | (Transaction.is_anomaly == True)  # noqa: E712
-        )
-        .order_by(Transaction.date.desc())
+        q.order_by(Transaction.date.desc())
+        .offset((page - 1) * PAGE_SIZE)
+        .limit(PAGE_SIZE)
         .all()
     )
     # Collect existing trip tags for autocomplete
@@ -256,6 +259,9 @@ async def review_page(request: Request):
             "trip_tags": trip_tags,
             "translations": TRANSLATIONS,
             "review_count": review_count,
+            "page": page,
+            "total": total,
+            "page_size": PAGE_SIZE,
         },
     )
 

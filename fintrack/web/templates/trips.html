@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}Urlaube & Ausflüge – FinTrack{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <h1>Urlaube & Ausflüge</h1>
+  <p class="subtitle">Analyse nach Trip-Tags (zeitraumunabhängig)</p>
+</div>
+
+{% if not trips %}
+<div class="empty-state">
+  <p>Noch keine Urlaube getaggt.</p>
+  <p class="subtitle">Nutze die Bulk-Funktion in der Buchungsliste, um Trip-Tags zu vergeben.</p>
+  <a href="/transactions" class="btn btn-primary">Zu den Buchungen</a>
+</div>
+{% else %}
+<div class="trips-grid">
+  {% for trip in trips %}
+  <div class="trip-card">
+    <div class="trip-header">
+      <div class="trip-title-group">
+        <h2 class="trip-tag-name">{{ trip.tag }}</h2>
+        <span class="trip-dates">
+          {{ trip.start_date.strftime('%d.%m.%y') }} – {{ trip.end_date.strftime('%d.%m.%y') }}
+        </span>
+      </div>
+      <div class="trip-total-amount">
+        {{ "%.2f"|format(trip.total) }} €
+      </div>
+    </div>
+
+    <div class="trip-breakdown">
+      {% for item in trip.breakdown %}
+      <div class="trip-breakdown-row">
+        <span class="trip-cat" title="{{ item.category | t }}">
+          <span class="cat-icon">{{ item.icon }}</span>
+          {{ item.category | t }}
+        </span>
+        <div class="trip-bar-track">
+          <div class="trip-bar-fill" style="width: {{ (item.total / trip.total * 100) }}%; background-color: {{ item.color }};"></div>
+        </div>
+        <span class="trip-val">{{ "%.2f"|format(item.total) }} €</span>
+      </div>
+      {% endfor %}
+    </div>
+    
+    <div class="trip-footer">
+      <a href="/transactions?status=&category=&account=&month=&trip_tag={{ trip.tag }}" class="btn btn-secondary btn-full btn-sm">Alle Buchungen anzeigen</a>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<style>
+.trips-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+.trip-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.25rem;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+}
+.trip-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 1.25rem;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.75rem;
+}
+.trip-tag-name {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 0.1rem;
+}
+.trip-dates {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+.trip-total-amount {
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: var(--accent);
+}
+.trip-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.trip-breakdown-row {
+  display: grid;
+  grid-template-columns: 8rem 1fr 5rem;
+  align-items: center;
+  gap: 0.75rem;
+}
+.trip-cat {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.trip-bar-track {
+  background: var(--surface2);
+  border-radius: 99px;
+  height: 6px;
+  overflow: hidden;
+}
+.trip-bar-fill {
+  height: 100%;
+  border-radius: 99px;
+}
+.trip-val {
+  font-size: 0.85rem;
+  text-align: right;
+  font-weight: 500;
+}
+.trip-footer {
+  margin-top: 1.25rem;
+}
+</style>
+
+{% endblock %}

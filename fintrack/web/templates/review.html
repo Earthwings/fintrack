@@ -4,7 +4,7 @@
 
 <div class="page-header">
   <h1>Review</h1>
-  <p class="subtitle">{{ transactions|length }} Buchungen offen</p>
+  <p class="subtitle">{{ total }} Buchungen offen (Seite {{ page }})</p>
 </div>
 
 {% if not transactions %}
@@ -65,6 +65,18 @@
     </form>
   </div>
   {% endfor %}
+
+  {% if total > page_size %}
+  <div class="pagination">
+    {% if page > 1 %}
+    <a href="{{ request.url.include_query_params(page=page-1) }}" class="btn btn-secondary">← Zurück</a>
+    {% endif %}
+    <span>Seite {{ page }} / {{ ((total - 1) // page_size + 1) }}</span>
+    {% if page * page_size < total %}
+    <a href="{{ request.url.include_query_params(page=page+1) }}" class="btn btn-secondary">Weiter →</a>
+    {% endif %}
+  </div>
+  {% endif %}
 {% endif %}
 
 <datalist id="trip-tags">

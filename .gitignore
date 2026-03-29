@@ -27,4 +27,11 @@ config.yaml
 Thumbs.db
 
 # Logs
-*.log
+# Data (Bank statements, PDFs, CSVs)
+data/
+
+# Agents
+.agents/
+.agent/
+_agents/
+_agent/
