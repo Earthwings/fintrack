@@ -82,7 +82,7 @@
 
 # ── Transport ──────────────────────────────────────────────────────────────
 - match:
-    recipient: "TUEV SUED|TÜV|AUTOWERKSTATT|TANKSTELLE|ARAL|SHELL|BP|ESSO|TOTAL|JET |A\\.T\\.U"
+    recipient: "TUEV SUED|TÜV|AUTOWERKSTATT|TANKSTELLE|\\bARAL\\b|\\bSHELL\\b|\\bBP\\b|\\bESSO\\b|\\bTOTAL\\b|\\bJET\\b|A\\.T\\.U"
   category: Transport
 
 - match:
