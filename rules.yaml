@@ -20,12 +20,30 @@
   sub_label: "Tax Refund"
 
 - match:
+    recipient: "Zinsertrag|Zins/Dividende|bis .* Zins"
+  category: Income
+
+- match:
+    recipient: 'Bundeskasse'
+    purpose: '.*Elterngeld.*'
+  category: Income
+  sub_label: "Child Benefits"
+
+- match:
     recipient: "Finanzamt"
   category: Taxes
 
 - match:
+    purpose: "Wertpapier.*|WP-ABRECHNUNG.*"
+  category: "Savings & Investments"
+
+- match:
     recipient: "Stadt Renningen|STADTVERWALTUNG RENNINGEN"
     purpose: "GRUNDST\\.B"
+  category: Taxes
+
+- match:
+    recipient: "Kapitalertragsteuer|Solidaritätszuschlag"
   category: Taxes
 
 # ── Rent ───────────────────────────────────────────────────────────────────
@@ -41,6 +59,10 @@
 # ── Utilities ──────────────────────────────────────────────────────────────
 - match:
     recipient: "Octopus Energy|eprimo|Netze BW|Stadtwerke|EnBW"
+  category: Utilities
+
+- match:
+    recipient: "ENTEGA Plus GmbH"
   category: Utilities
 
 - match:
@@ -84,7 +106,7 @@
 
 # ── Childcare ──────────────────────────────────────────────────────────────
 - match:
-    recipient: "Kruemelkiste|Kinderbetreuung|KITA"
+    recipient: "Kruemelkiste|Kinderbetreuung|KITA|Anne Kraetschmer"
   category: Childcare
 
 - match:
@@ -111,6 +133,10 @@
     recipient: "Alte Leipziger|ALLIANZ|HUK|AXA|ERGO|Versicherung|CONTINENTALE|EUROPA VERBUND"
   category: Insurance
 
+- match:
+    recipient: "RISIKO"
+  category: Insurance
+
 # ── Hardware Store ─────────────────────────────────────────────────────────
 - match:
     recipient: "OBI|HAGEBAU"
@@ -130,6 +156,31 @@
 - match:
     recipient: "Google Cloud|GOOGLE ONE|GOOGLE PLAY|Netflix|Spotify"
   category: Subscriptions
+
+- match:
+    recipient: "PayPal"
+    purpose: ".*Sehne.*"
+  category: Bakery
+
+- match:
+    recipient: "PayPal"
+    purpose: ".*Shop Apotheke.*"
+  category: Health
+
+- match:
+    recipient: "PayPal"
+    purpose: ".*EasyPark.*"
+  category: Transport
+
+- match:
+    recipient: "PayPal"
+    purpose: '.*Google Payment|Netflix|Spotify|Apple\.com.*'
+  category: Subscriptions
+
+- match:
+    recipient: "PayPal"
+    purpose: ".*AlpacaCamping|Postojnska.*"
+  category: Travel
 
 - match:
     recipient: "PayPal"
@@ -181,6 +232,10 @@
     recipient: "Dennis Nienhueser|Dennis Nienhu.ser|Dr\\. Miriam|NIENHUESER|DENNIS NIENHU"
   category: Transfers
   sub_label: "Own Account"
+
+- match:
+    recipient: "MiniMensch"
+  category: Transfers
 
 # ── Other ──────────────────────────────────────────────────────────────────
 - match:
