@@ -30,7 +30,7 @@
   </div>
 {% else %}
   {% for tx in transactions %}
-  <div class="review-card {% if tx.status == 'needs_review' %}anomaly{% endif %}">
+  <div class="review-card {% if tx.status == 'needs_review' %}anomaly{% endif %}" id="tx-{{ tx.id }}">
     <div style="display: grid; grid-template-columns: 4.5rem 1fr auto; gap: 0.75rem; align-items: flex-start; margin-bottom: 0.75rem;">
       <div class="tx-date-meta">
         <span class="tx-date-sm">{{ tx.date.strftime('%d.%m.%y') }}</span>
@@ -60,7 +60,7 @@
     {% endif %}
 
     <form method="post" action="/transactions/{{ tx.id }}/categorize" class="cat-form">
-      <input type="hidden" name="redirect_to" value="/review">
+      <input type="hidden" name="redirect_to" value="{{ request.url }}">
 
       <div class="form-row">
         <label for="cat-{{ tx.id }}">Kategorie</label>

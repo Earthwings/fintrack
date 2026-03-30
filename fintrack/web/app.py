@@ -15,7 +15,7 @@ from fastapi import FastAPI, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import extract, func, or_
+from sqlalchemy import and_, extract, func, or_
 
 from fintrack.categories import CATEGORIES, SUB_LABELS
 from fintrack.db import get_session, init_db
@@ -309,8 +309,12 @@ async def review_page(
 
     session = get_session()
     PAGE_SIZE = 20
+    # Show items that need review OR are anomalies (but not if they were already manually corrected)
     query = session.query(Transaction).filter(
-        (Transaction.status == "needs_review") | (Transaction.is_anomaly == True)  # noqa: E712
+        or_(
+            Transaction.status == "needs_review",
+            and_(Transaction.is_anomaly == True, Transaction.status != "manual_correction")
+        )
     )
 
     if q:
@@ -328,8 +332,11 @@ async def review_page(
         query = query.filter(Transaction.account == account)
 
     total = query.count()
+    # Sort: needs_review items first, then by date descending
     txs = (
-        query.order_by(Transaction.date.desc())
+        query.order_by(
+            Transaction.status == "needs_review", Transaction.date.desc()
+        )
         .offset((page - 1) * PAGE_SIZE)
         .limit(PAGE_SIZE)
         .all()
@@ -417,6 +424,7 @@ async def categorize(
         tx.sub_label = sub_label or None
         tx.trip_tag = trip_tag or None
         tx.status = "manual_correction"
+        tx.is_anomaly = False  # Clear anomaly flag on manual categorization
         session.commit()
     session.close()
     return RedirectResponse(redirect_to, status_code=303)
