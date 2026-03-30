@@ -11,7 +11,7 @@ import subprocess
 from datetime import date, datetime
 from pathlib import Path
 
-from fintrack.parser import RawTransaction
+from fintrack.parser import ParsedStatement, RawTransaction, format_account_name
 
 logger = logging.getLogger(__name__)
 
@@ -42,7 +42,7 @@ def _detect_account_type(text: str) -> str:
     return "individual"
 
 
-def parse_ing_pdf(filepath: str | Path) -> list[RawTransaction]:
+def parse_ing_pdf(filepath: str | Path) -> ParsedStatement:
     """Parse an ING PDF statement and return normalized transactions."""
     filepath = Path(filepath)
     source_file = filepath.name
@@ -52,7 +52,10 @@ def parse_ing_pdf(filepath: str | Path) -> list[RawTransaction]:
     except subprocess.CalledProcessError as e:
         # Some PDFs might be encrypted or corrupted
         logger.error(f"Failed to run pdftotext on {filepath}: {e}")
-        return []
+        return ParsedStatement(
+            account="Unknown", bank="ING", iban=None, 
+            start_date=date.today(), end_date=date.today(), transactions=[]
+        )
 
     lines = text.splitlines()
 
@@ -62,7 +65,47 @@ def parse_ing_pdf(filepath: str | Path) -> list[RawTransaction]:
 
     if account_type == "smart":
         logger.info(f"Ignoring Smart/Scalable account statement: {source_file}")
-        return []
+        return ParsedStatement(
+            account="Scalable Smart", bank="ING", iban=None, 
+            start_date=date.today(), end_date=date.today(), transactions=[]
+        )
+
+    bank = "ING"
+    iban = None
+    start_date = None
+    end_date = None
+    
+    # Extract IBAN
+    match = re.search(r"IBAN\s+([A-Z]{2}\d{2}\s*(?:\d{4}\s*){4}\d{2})", header_section)
+    if match:
+        iban = match.group(1).replace(" ", "")
+        
+    # Extract End Date from "Datum  DD.MM.YYYY" or "Stichtag"
+    match = re.search(r"Datum\s+(\d{2}\.\d{2}\.\d{4})", header_section)
+    if match:
+        end_date = datetime.strptime(match.group(1), "%d.%m.%Y").date()
+
+    # Owner name inference - look for "Girokonto [Name]" or "Extra-Konto [Name]"
+    owner = "Unknown"
+    if "Girokonto" in header_section:
+        match = re.search(r"Girokonto\s+([A-Za-z\s]+)", header_section)
+        if match:
+            owner = match.group(1).split("\n")[0].strip()
+    elif "Extra-Konto" in header_section:
+        match = re.search(r"Extra-Konto\s+([A-Za-z\s]+)", header_section)
+        if match:
+            owner = match.group(1).split("\n")[0].strip()
+    
+    # Clean owner name from common keywords
+    owner = owner.replace("Girokonto", "").replace("Extra-Konto", "").strip()
+    # Fallback to filename owner if "Unknown"
+    if owner == "Unknown" or not owner:
+        if "Mattis" in source_file: owner = "Mattis"
+        elif "Lucas" in source_file: owner = "Lucas"
+        elif "Miri" in source_file: owner = "Miri"
+        else: owner = "Dennis"
+
+    formatted_account = format_account_name(owner, bank, iban, account_type)
 
     transactions: list[RawTransaction] = []
     
@@ -72,7 +115,7 @@ def parse_ing_pdf(filepath: str | Path) -> list[RawTransaction]:
     amount_re = re.compile(r"\s+([-+]?\d{1,3}(?:\.\d{3})*,\d{2})\s*$")
 
     footer_keys = ["Saldo", "IBAN", "Seite", "Abschluss", "ING-DiBa AG", "Theodor-Heuss", "AG Frankfurt", "Internet: www.ing.de"]
-    current_tx: dict | None = None
+    current_tx_data: dict | None = None
 
     for line in lines:
         line_content = line.strip()
@@ -81,9 +124,9 @@ def parse_ing_pdf(filepath: str | Path) -> list[RawTransaction]:
 
         # Check for footer/saldo lines early
         if any(k in line for k in footer_keys):
-            if current_tx:
-                transactions.append(_finalize_tx(current_tx, account_type, source_file))
-                current_tx = None
+            if current_tx_data:
+                transactions.append(_finalize_tx(current_tx_data, account_type, source_file, formatted_account))
+                current_tx_data = None
             continue
 
         # Check for start of a new transaction
@@ -93,8 +136,8 @@ def parse_ing_pdf(filepath: str | Path) -> list[RawTransaction]:
             
             if amount_match:
                 # Save previous transaction if exists
-                if current_tx:
-                    transactions.append(_finalize_tx(current_tx, account_type, source_file))
+                if current_tx_data:
+                    transactions.append(_finalize_tx(current_tx_data, account_type, source_file, formatted_account))
 
                 tx_date_str = date_match.group(1)
                 amount_str = amount_match.group(1)
@@ -104,7 +147,7 @@ def parse_ing_pdf(filepath: str | Path) -> list[RawTransaction]:
                 end_pos = amount_match.start()
                 middle_text = line[start_pos:end_pos].strip()
 
-                current_tx = {
+                current_tx_data = {
                     "date": _parse_date(tx_date_str),
                     "amount": _parse_german_amount(amount_str),
                     "lines": [middle_text] if middle_text else []
@@ -112,24 +155,40 @@ def parse_ing_pdf(filepath: str | Path) -> list[RawTransaction]:
             else:
                 # Line starts with date but has no amount. 
                 # This belongs to the current transaction.
-                if current_tx:
+                if current_tx_data:
                     # Strip the date from the line as it's repetitive
                     remaining = line[date_match.end():].strip()
                     if remaining:
-                        current_tx["lines"].append(remaining)
-        elif current_tx:
+                        current_tx_data["lines"].append(remaining)
+        elif current_tx_data:
             # Append line to purpose/recipient
-            current_tx["lines"].append(line_content)
+            current_tx_data["lines"].append(line_content)
 
     # Final wrap up
-    if current_tx:
-        transactions.append(_finalize_tx(current_tx, account_type, source_file))
+    if current_tx_data:
+        transactions.append(_finalize_tx(current_tx_data, account_type, source_file, formatted_account))
 
     # Final filter: ensure we have something meaningful
-    return [t for t in transactions if abs(t.amount) > 0]
+    valid_transactions = [t for t in transactions if abs(t.amount) > 0]
+    
+    # If no start date found, use first tx date
+    if not start_date and valid_transactions:
+        # PDF transactions are usually ordered, but let's be safe
+        start_date = min(t.date for t in valid_transactions)
+    if not end_date and valid_transactions:
+        end_date = max(t.date for t in valid_transactions)
+
+    return ParsedStatement(
+        account=formatted_account,
+        bank=bank,
+        iban=iban,
+        start_date=start_date or date.today(),
+        end_date=end_date or date.today(),
+        transactions=valid_transactions
+    )
 
 
-def _finalize_tx(tx_dict: dict, account_type: str, source_file: str) -> RawTransaction:
+def _finalize_tx(tx_dict: dict, account_type: str, source_file: str, formatted_account: str) -> RawTransaction:
     """Combined line list into recipient and purpose."""
     lines = [L.strip() for L in tx_dict["lines"] if L.strip()]
     full_text = " ".join(lines).strip()
@@ -169,5 +228,6 @@ def _finalize_tx(tx_dict: dict, account_type: str, source_file: str) -> RawTrans
         amount=tx_dict["amount"],
         currency="EUR",
         account_type=account_type,
-        source_file=source_file
+        source_file=source_file,
+        account=formatted_account
     )

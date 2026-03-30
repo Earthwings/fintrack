@@ -32,6 +32,42 @@ class RawTransaction:
     currency: str
     account_type: str  # 'joint' | 'individual'
     source_file: str
+    account: str | None = None
+
+
+@dataclass
+class ParsedStatement:
+    account: str
+    bank: str
+    iban: str | None
+    start_date: date
+    end_date: date
+    transactions: list[RawTransaction]
+
+
+def format_account_name(name: str | None, bank: str, iban: str | None, account_type: str) -> str:
+    """Format account name as requested: [Name] [AccountType] [Bank] <short-iban>"""
+    short_iban = ""
+    if iban and len(iban) >= 4:
+        short_iban = f"...{iban[-4:]}"
+    
+    parts = []
+    if name:
+        parts.append(name)
+    
+    # Map internal account types to user-friendly strings
+    type_map = {
+        "joint": "Gemeinschaftskonto",
+        "individual": "Girokonto",
+        "savings": "Extra-Konto",
+        "child": "Sparkonto",
+    }
+    parts.append(type_map.get(account_type, account_type.capitalize()))
+    parts.append(bank)
+    if short_iban:
+        parts.append(short_iban)
+    
+    return " ".join(parts)
 
 
 def _parse_german_amount(value: str) -> float:
@@ -52,7 +88,7 @@ def _detect_account_type(kontoname: str) -> str:
     return "individual"
 
 
-def parse_ing_csv(filepath: str | Path) -> list[RawTransaction]:
+def parse_ing_csv(filepath: str | Path) -> ParsedStatement:
     """Parse an ING Girokonto CSV export and return normalized transactions."""
     filepath = Path(filepath)
     source_file = filepath.name
@@ -61,13 +97,35 @@ def parse_ing_csv(filepath: str | Path) -> list[RawTransaction]:
         lines = fh.readlines()
 
     # --- Extract metadata from header ---
-    account_type = "individual"
-    for line in lines[:15]:
-        if line.startswith("Kontoname"):
+    bank = "ING"
+    iban = None
+    start_date = None
+    end_date = None
+    kontoname = ""
+
+    for line in lines[:20]:
+        if line.startswith("IBAN"):
             parts = line.split(";", 1)
             if len(parts) > 1:
-                account_type = _detect_account_type(parts[1])
-            break
+                iban = parts[1].strip().replace(" ", "")
+        elif line.startswith("Kontoname"):
+            parts = line.split(";", 1)
+            if len(parts) > 1:
+                kontoname = parts[1].strip()
+        elif line.startswith("Zeitraum"):
+            parts = line.split(";", 1)
+            if len(parts) > 1:
+                period = parts[1].strip()
+                # Format: 27.03.2025 - 27.03.2026
+                match = re.search(r"(\d{2}\.\d{2}\.\d{4})\s*-\s*(\d{2}\.\d{2}\.\d{4})", period)
+                if match:
+                    start_date = datetime.strptime(match.group(1), "%d.%m.%Y").date()
+                    end_date = datetime.strptime(match.group(2), "%d.%m.%Y").date()
+
+    account_type = _detect_account_type(kontoname)
+    # Simplify owner name (e.g. "Girokonto Dennis Miri" -> "Dennis Miri")
+    owner = kontoname.replace("Girokonto", "").replace("Extra-Konto", "").strip()
+    formatted_account = format_account_name(owner, bank, iban, account_type)
 
     # --- Find the data header row ---
     data_start = None
@@ -116,13 +174,21 @@ def parse_ing_csv(filepath: str | Path) -> list[RawTransaction]:
                 currency=row.get("Währung", "EUR").strip() or "EUR",
                 account_type=account_type,
                 source_file=source_file,
+                account=formatted_account,
             )
         )
 
-    return transactions
+    return ParsedStatement(
+        account=formatted_account,
+        bank=bank,
+        iban=iban,
+        start_date=start_date or (transactions[0].date if transactions else date.today()),
+        end_date=end_date or (transactions[-1].date if transactions else date.today()),
+        transactions=transactions,
+    )
 
 
-def parse_dkb_csv(filepath: str | Path) -> list[RawTransaction]:
+def parse_dkb_csv(filepath: str | Path) -> ParsedStatement:
     """Parse a DKB CSV export.
 
     Headers are at line 5. Date format: DD.MM.YY.
@@ -133,14 +199,37 @@ def parse_dkb_csv(filepath: str | Path) -> list[RawTransaction]:
     with open(filepath, encoding="utf-8") as fh:
         lines = fh.readlines()
 
-    # Detect account type from first line
+    # --- Extract metadata ---
+    bank = "DKB"
+    iban = None
+    start_date = None
+    end_date = None
     account_type = "individual"
+    owner = "Dennis" # Default fallback for DKB
+
     if len(lines) > 0:
-        first_line = lines[0].lower()
-        if "girokonto" in first_line:
-            account_type = "individual"
-        elif "tagesgeld" in first_line:
-            account_type = "individual"  # DKB Tagesgeld is also individual usually
+        first_line = lines[0].strip().replace("\ufeff", "")
+        # Format: "Girokonto";"DE56120300001035729720"
+        parts = first_line.split(";")
+        if len(parts) > 1:
+            iban = parts[1].strip().strip('"')
+            if "girokonto" in parts[0].lower():
+                account_type = "individual"
+            elif "tagesgeld" in parts[0].lower():
+                account_type = "individual"
+
+    for line in lines[:10]:
+        if "Zeitraum:" in line:
+            # "Zeitraum:";"01.01.2024 - 29.03.2026"
+            parts = line.split(";")
+            if len(parts) > 1:
+                period = parts[1].strip().strip('"')
+                match = re.search(r"(\d{2}\.\d{2}\.\d{4})\s*-\s*(\d{2}\.\d{2}\.\d{4})", period)
+                if match:
+                    start_date = datetime.strptime(match.group(1), "%d.%m.%Y").date()
+                    end_date = datetime.strptime(match.group(2), "%d.%m.%Y").date()
+
+    formatted_account = format_account_name(owner, bank, iban, account_type)
 
     data_start = None
     for i, line in enumerate(lines):
@@ -185,11 +274,21 @@ def parse_dkb_csv(filepath: str | Path) -> list[RawTransaction]:
                 currency="EUR",
                 account_type=account_type,
                 source_file=source_file,
+                account=formatted_account,
             )
         )
-    return transactions
 
-def parse_comdirect_csv(filepath: str | Path) -> list[RawTransaction]:
+    return ParsedStatement(
+        account=formatted_account,
+        bank=bank,
+        iban=iban,
+        start_date=start_date or (transactions[0].date if transactions else date.today()),
+        end_date=end_date or (transactions[-1].date if transactions else date.today()),
+        transactions=transactions,
+    )
+
+
+def parse_comdirect_csv(filepath: str | Path) -> ParsedStatement:
     """Parse a comdirect CSV export."""
     filepath = Path(filepath)
     source_file = filepath.name
@@ -197,6 +296,29 @@ def parse_comdirect_csv(filepath: str | Path) -> list[RawTransaction]:
     # Comdirect usually uses latin-1 or cp1252
     with open(filepath, encoding="latin-1") as fh:
         lines = fh.readlines()
+
+    # --- Extract metadata ---
+    bank = "comdirect"
+    iban = None
+    start_date = None
+    end_date = None
+    account_type = "individual"
+    owner = "Dennis"
+
+    for line in lines[:10]:
+        if "Zeitraum:" in line:
+            # "Umsätze Girokonto";"Zeitraum: 29.03.2024 - 29.03.2026";
+            match = re.search(r"Zeitraum:\s*(\d{2}\.\d{2}\.\d{4})\s*-\s*(\d{2}\.\d{2}\.\d{4})", line)
+            if match:
+                start_date = datetime.strptime(match.group(1), "%d.%m.%Y").date()
+                end_date = datetime.strptime(match.group(2), "%d.%m.%Y").date()
+
+    # Comdirect IBAN often in filename: umsaetze_9777029424_...
+    match = re.search(r"_(\d{10,})_", source_file)
+    if match:
+        iban = match.group(1)
+
+    formatted_account = format_account_name(owner, bank, iban, account_type)
 
     # Find the data header row (Buchungstag;Wertstellung (Valuta);...)
     data_start = None
@@ -221,13 +343,16 @@ def parse_comdirect_csv(filepath: str | Path) -> list[RawTransaction]:
         def get_val(key, default=""):
             val = row.get(key)
             if val is None:
-                # Key might be quoted in the row? No, DictReader handles that if fieldnames are right.
-                # But it might be missing if the row is short.
                 return default
             return val.strip().strip('"')
 
         buchung = get_val("Buchungstag")
         if not buchung or buchung == "offen":
+            # Potentially extract IBAN from "offen" row if not found yet
+            if buchung == "offen" and not iban:
+                text = get_val("Buchungstext")
+                if "IBAN: " in text:
+                    iban = text.split("IBAN: ", 1)[1].split(" ", 1)[0].strip()
             continue
 
         amount_str = get_val("Umsatz in EUR", "0")
@@ -245,10 +370,6 @@ def parse_comdirect_csv(filepath: str | Path) -> list[RawTransaction]:
         recipient = "Unknown"
         purpose = text
 
-        # Attempt to split comdirect's unified "Buchungstext"
-        # Format often: "Empfänger: [Name]Kto/IBAN: ... Buchungstext: [Purpose]"
-        # Or: "Auftraggeber: [Name] Buchungstext: [Purpose]"
-        
         if "Empfänger: " in text:
             parts = text.split("Empfänger: ", 1)[1]
             if "Kto/IBAN:" in parts:
@@ -275,9 +396,23 @@ def parse_comdirect_csv(filepath: str | Path) -> list[RawTransaction]:
                 raw_purpose=text,
                 amount=amount,
                 currency="EUR",
-                account_type="individual",
+                account_type=account_type,
                 source_file=source_file,
+                account=formatted_account,
             )
         )
 
-    return transactions
+    # Re-format if iban was found later
+    if not iban: # fallback to empty if still not found
+         formatted_account = format_account_name(owner, bank, iban, account_type)
+         for tx in transactions:
+             tx.account = formatted_account
+
+    return ParsedStatement(
+        account=formatted_account,
+        bank=bank,
+        iban=iban,
+        start_date=start_date or (transactions[0].date if transactions else date.today()),
+        end_date=end_date or (transactions[-1].date if transactions else date.today()),
+        transactions=transactions,
+    )

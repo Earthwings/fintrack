@@ -37,41 +37,56 @@ def run_import(
     anomaly_threshold: float = 200.0,
     skip_llm: bool = False,
 ) -> ImportResult:
-    """Run the full 5-phase pipeline on a single CSV file."""
+    """Run the full 5-phase pipeline on a single statement file."""
     result = ImportResult()
     filepath = Path(filepath)
+
+    from fintrack.models import Statement
 
     # Phase 0: Prep context (Amazon history etc.)
     data_dir = filepath.parent
     amazon_history = parse_amazon_history(data_dir)
 
     # Phase 1: Ingestion
+    statement_data = None
     if filepath.suffix.lower() == ".pdf":
         from fintrack.pdf_parser import parse_ing_pdf
-
-        raw_txs: list[RawTransaction] = parse_ing_pdf(filepath)
+        statement_data = parse_ing_pdf(filepath)
     else:
-        # Detect ING vs DKB vs Comdirect
         from fintrack.parser import parse_dkb_csv, parse_ing_csv, parse_comdirect_csv
 
         try:
-            # Try latin-1 first as most German banks use it for CSV
             with open(filepath, encoding="latin-1", errors="ignore") as f:
                 first_lines = "".join([f.readline() for _ in range(5)]).lower()
                 if "umsätze girokonto" in first_lines or "umsaetze girokonto" in first_lines:
-                    raw_txs = parse_comdirect_csv(filepath)
+                    statement_data = parse_comdirect_csv(filepath)
                 elif "girokonto" in first_lines or "tagesgeld" in first_lines:
-                    raw_txs = parse_dkb_csv(filepath)
+                    statement_data = parse_dkb_csv(filepath)
                 else:
-                    raw_txs = parse_ing_csv(filepath)
+                    statement_data = parse_ing_csv(filepath)
         except Exception as e:
             logger.error(f"Failed to detect/parse CSV {filepath}: {e}")
-            raw_txs = parse_ing_csv(filepath)
+            statement_data = parse_ing_csv(filepath)
+
+    if not statement_data:
+        logger.warning(f"No transactions found in {filepath}")
+        return result
+
+    # Persist statement metadata
+    stmt_record = Statement(
+        filename=filepath.name,
+        account=statement_data.account,
+        bank=statement_data.bank,
+        iban=statement_data.iban,
+        start_date=statement_data.start_date,
+        end_date=statement_data.end_date,
+    )
+    session.add(stmt_record)
+    session.flush()
 
     new_txs: list[Transaction] = []
-    for raw in raw_txs:
+    for raw in statement_data.transactions:
         # Heuristic duplicate check
-        # Match by date and amount (primary filters)
         candidates = (
             session.query(Transaction)
             .filter_by(
@@ -84,26 +99,22 @@ def run_import(
         is_dup = False
         for cand in candidates:
             # Check for exact matches first
-            if cand.recipient == raw.recipient and cand.account_type == raw.account_type:
+            if cand.recipient == raw.recipient and cand.account == raw.account:
                 is_dup = True
                 break
 
-            # Heuristic: if recipient or purpose match significantly
+            # Heuristic matches
             r1 = raw.recipient.lower()
             r2 = cand.recipient.lower()
-            if r1 in r2 or r2 in r1:
-                is_dup = True
-                break
-
             p1 = raw.purpose.lower()
             p2 = cand.purpose.lower()
-            if p1 and p2 and (p1 in p2 or p2 in p1):
+            
+            if (r1 in r2 or r2 in r1) and (p1 in p2 or p2 in p1):
                 is_dup = True
                 break
 
         if is_dup:
             result.skipped_duplicates += 1
-            logger.debug("Duplicate (heuristic) skipped: %s %s %s", raw.date, raw.recipient, raw.amount)
             continue
 
         tx = Transaction(
@@ -115,9 +126,10 @@ def run_import(
             currency=raw.currency,
             account_type=raw.account_type,
             source_file=raw.source_file,
+            account=raw.account,
         )
         session.add(tx)
-        session.flush()  # get the id assigned
+        session.flush()
         new_txs.append(tx)
         result.imported += 1
 

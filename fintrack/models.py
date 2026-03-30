@@ -28,6 +28,7 @@ class Transaction(Base):
     # Categorization
     category: Mapped[str | None] = mapped_column(String, nullable=True)
     sub_label: Mapped[str | None] = mapped_column(String, nullable=True)
+    account: Mapped[str | None] = mapped_column(String, nullable=True)
     trip_tag: Mapped[str | None] = mapped_column(String, nullable=True)
     context: Mapped[str | None] = mapped_column(String, nullable=True)
 
@@ -46,3 +47,19 @@ class Transaction(Base):
 
     def __repr__(self) -> str:
         return f"<Transaction {self.date} {self.recipient!r} {self.amount}>"
+
+
+class Statement(Base):
+    __tablename__ = "statements"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    filename: Mapped[str] = mapped_column(String, nullable=False, unique=True)
+    account: Mapped[str] = mapped_column(String, nullable=False)
+    bank: Mapped[str] = mapped_column(String, nullable=True)
+    iban: Mapped[str | None] = mapped_column(String, nullable=True)
+    start_date: Mapped[date] = mapped_column(Date, nullable=False)
+    end_date: Mapped[date] = mapped_column(Date, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
+
+    def __repr__(self) -> str:
+        return f"<Statement {self.filename} ({self.start_date} - {self.end_date})>"

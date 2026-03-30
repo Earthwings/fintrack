@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Kontenübersicht</h1>
+  <p class="subtitle">Verwaltung und Datenabdeckung deiner Bankverbindungen</p>
+</div>
+
+<div class="quick-links" style="margin-bottom: 2rem;">
+  {% for account, count in account_counts.items() %}
+  {% if account %}
+  <div class="card" style="flex: 1; min-width: 200px; margin-bottom: 0;">
+    <div style="display: flex; align-items: center; gap: 0.75rem;">
+      <div style="font-size: 1.5rem;">🏦</div>
+      <div>
+        <div style="font-weight: 600; font-size: 0.95rem;">{{ account }}</div>
+        <div style="font-size: 0.8rem; color: var(--text-muted);">{{ count }} Buchungen</div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+  {% endfor %}
+</div>
+
+<div class="card">
+  <h2>Datenabdeckung über Zeit</h2>
+  <div class="timeline-container">
+    <div class="timeline-grid">
+      {% set years = [2020, 2021, 2022, 2023, 2024, 2025, 2026] %}
+      {% for year in years %}
+      <div class="timeline-year-label">{{ year }}</div>
+      {% endfor %}
+    </div>
+
+    {% for account, stmt_list in accounts_data.items() %}
+    {% if account %}
+    <div class="timeline-account">
+      <div class="timeline-account-name">{{ account }}</div>
+      <div class="timeline-track">
+        {% for s in stmt_list %}
+        <div class="timeline-bar" 
+             data-start="{{ s.start }}" 
+             data-end="{{ s.end }}"
+             title="{{ s.filename }}: {{ s.start }} - {{ s.end }}">
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+    {% endfor %}
+  </div>
+
+  <div class="alert-card" style="margin-top: 1.5rem; background: rgba(108, 99, 255, 0.05); border-color: var(--accent); color: var(--text-muted); font-weight: 400; font-size: 0.85rem;">
+    <div style="display: flex; gap: 0.75rem; align-items: flex-start;">
+      <div style="color: var(--accent); font-size: 1.1rem;">ℹ️</div>
+      <div>
+        Die farbigen Balken markieren Zeiträume, für die Kontoauszüge eingelesen wurden.
+        Lücken weisen auf fehlende Daten hin. Bewege die Maus über einen Balken für Details.
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const YEARS = [2020, 2021, 2022, 2023, 2024, 2025, 2026];
+  
+  function calculatePosition(start, end) {
+    const startDate = new Date(start);
+    const endDate = new Date(end);
+    const minYear = YEARS[0];
+    const maxYear = YEARS[YEARS.length - 1] + 1; // End of last year
+    
+    const minDate = new Date(`${minYear}-01-01`);
+    const maxDate = new Date(`${maxYear}-01-01`);
+    
+    const totalMs = maxDate - minDate;
+    const startOffsetMs = startDate - minDate;
+    const durationMs = endDate - startDate;
+    
+    return {
+      left: (startOffsetMs / totalMs) * 100,
+      width: Math.max((durationMs / totalMs) * 100, 0.5) // Min 0.5% for visibility
+    };
+  }
+
+  function updateBars() {
+    document.querySelectorAll('.timeline-bar').forEach(bar => {
+      const pos = calculatePosition(bar.dataset.start, bar.dataset.end);
+      bar.style.left = pos.left + '%';
+      bar.style.width = pos.width + '%';
+    });
+  }
+
+  window.addEventListener('load', updateBars);
+</script>
+{% endblock %}

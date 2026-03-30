@@ -20,7 +20,7 @@ from sqlalchemy import extract, func, or_
 from fintrack.categories import CATEGORIES, SUB_LABELS
 from fintrack.db import get_session, init_db
 from fintrack.i18n import TRANSLATIONS, get_color, get_icon, translate
-from fintrack.models import Transaction
+from fintrack.models import Transaction, Statement
 from fintrack.pipeline import run_import
 from fintrack.rules import load_rules
 
@@ -92,8 +92,10 @@ async def dashboard(
     year: Optional[int] = None,
     month: Optional[int] = None,
     show_transfers: bool = False,
+    account: Optional[str] = None,
 ):
     session = get_session()
+    accounts = [r[0] for r in session.query(Transaction.account).distinct().all() if r[0]]
     ty, tm = _current_ym()
     year = year or ty
     month = month or tm
@@ -114,6 +116,9 @@ async def dashboard(
 
     if not show_transfers:
         q = q.filter(Transaction.category.notin_(["Transfers", "Mortgage"]))
+    
+    if account:
+        q = q.filter(Transaction.account == account)
 
     txs = q.order_by(Transaction.date.desc()).all()
 
@@ -155,6 +160,9 @@ async def dashboard(
             "next_year": next_year,
             "next_month": next_month,
             "show_transfers": show_transfers,
+            "review_count": review_count,
+            "accounts": sorted(accounts),
+            "current_account": account,
         },
     )
 
@@ -203,7 +211,7 @@ async def transactions_page(
             extract("month", Transaction.date) == m_m,
         )
     if account:
-        query = query.filter(Transaction.account_type == account)
+        query = query.filter(Transaction.account == account)
     if category:
         query = query.filter(Transaction.category == category)
     if status:
@@ -250,6 +258,7 @@ async def transactions_page(
             },
             "trip_tags": trip_tags,
             "review_count": review_count,
+            "accounts": sorted([r[0] for r in session.query(Transaction.account).distinct().all() if r[0]]),
         },
     )
 
@@ -261,6 +270,7 @@ async def review_page(
     q: str | None = None,
     min_amount: str | None = None,
     max_amount: str | None = None,
+    account: str | None = None,
 ):
     try:
         min_amount_f = float(min_amount) if min_amount else None
@@ -287,6 +297,9 @@ async def review_page(
         query = query.filter(Transaction.amount >= min_amount_f)
     if max_amount_f is not None:
         query = query.filter(Transaction.amount <= max_amount_f)
+
+    if account:
+        query = query.filter(Transaction.account == account)
 
     total = query.count()
     txs = (
@@ -320,10 +333,13 @@ async def review_page(
             "page": page,
             "total": total,
             "page_size": PAGE_SIZE,
+            "accounts": sorted([r[0] for r in session.query(Transaction.account).distinct().all() if r[0]]),
+            "current_account": account,
             "filters": {
                 "q": q,
                 "min_amount": min_amount,
                 "max_amount": max_amount,
+                "account": account,
             },
         },
     )
@@ -699,5 +715,36 @@ async def do_import(request: Request, file: UploadFile):
             "result": result,
             "filename": file.filename,
             "review_count": result.needs_review + result.anomalies,
+        },
+    )
+@app.get("/accounts", response_class=HTMLResponse)
+async def accounts_overview(request: Request):
+    session = get_session()
+    statements = session.query(Statement).order_by(Statement.account, Statement.start_date).all()
+    
+    # Group by account for the plot
+    accounts_data = defaultdict(list)
+    for s in statements:
+        accounts_data[s.account].append({
+            "start": s.start_date.isoformat(),
+            "end": s.end_date.isoformat(),
+            "filename": s.filename
+        })
+    
+    # Also get transaction counts per account
+    counts = session.query(Transaction.account, func.count(Transaction.id)).group_by(Transaction.account).all()
+    account_counts = {a: c for a, c in counts}
+    accounts = sorted([a for a in account_counts.keys() if a])
+
+    return templates.TemplateResponse(
+        request=request,
+        name="accounts.html",
+        context={
+            "request": request,
+            "accounts_data": accounts_data,
+            "account_counts": account_counts,
+            "review_count": _review_count(session),
+            "accounts": accounts,
+            "current_account": None,
         },
     )

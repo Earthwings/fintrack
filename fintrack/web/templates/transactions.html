@@ -14,8 +14,9 @@
   <input type="month" name="month" value="{{ filters.month or '' }}" class="input-text">
   <select name="account" class="select-cat">
     <option value="">Alle Konten</option>
-    <option value="joint" {% if filters.account == 'joint' %}selected{% endif %}>Gemeinschaftlich</option>
-    <option value="individual" {% if filters.account == 'individual' %}selected{% endif %}>Einzeln</option>
+    {% for acc in accounts %}
+    <option value="{{ acc }}" {% if filters.account == acc %}selected{% endif %}>{{ acc }}</option>
+    {% endfor %}
   </select>
   <select name="category" class="select-cat">
     <option value="">Alle Kategorien</option>

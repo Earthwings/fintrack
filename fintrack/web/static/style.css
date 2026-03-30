@@ -338,3 +338,48 @@ nav { display: flex; gap: 0.25rem; flex-wrap: wrap; }
   cursor: pointer;
   accent-color: var(--accent);
 }
+
+/* ── Timeline ── */
+.timeline-container { margin-top: 1.5rem; }
+.timeline-account { margin-bottom: 1.5rem; }
+.timeline-account-name { font-size: 0.9rem; font-weight: 500; margin-bottom: 0.4rem; color: var(--text-muted); }
+.timeline-track { 
+  background: var(--surface2); 
+  border-radius: var(--radius-sm); 
+  height: 28px; 
+  position: relative; 
+  overflow: hidden; 
+  display: flex; 
+  align-items: center; 
+}
+.timeline-bar { 
+  position: absolute; 
+  height: 18px; 
+  background: rgba(108, 99, 255, 0.3); 
+  border-radius: 3px; 
+  border-left: 1px solid var(--accent); 
+  border-right: 1px solid var(--accent); 
+  transition: background 0.2s, opacity 0.2s; 
+  cursor: help; 
+  z-index: 2; 
+}
+.timeline-bar:hover { 
+  background: rgba(108, 99, 255, 0.6); 
+  box-shadow: 0 0 10px rgba(108, 99, 255, 0.2);
+}
+.timeline-grid { 
+  display: flex; 
+  justify-content: space-between; 
+  margin-bottom: 0.25rem; 
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 4px;
+}
+.timeline-year-label { 
+  font-size: 0.7rem; 
+  color: var(--text-muted); 
+  flex: 1; 
+  text-align: left;
+  padding-left: 2px;
+  border-left: 1px solid var(--border);
+}
+.timeline-year-label:last-child { border-right: 1px solid var(--border); }
