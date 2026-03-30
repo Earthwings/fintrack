@@ -56,7 +56,7 @@ def imp(
     files = []
     if path.is_dir():
         for ext in ["*.csv", "*.pdf"]:
-            files.extend(list(path.glob(ext)))
+            files.extend(list(path.rglob(ext)))
     else:
         files = [path]
 

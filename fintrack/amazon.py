@@ -27,7 +27,7 @@ def parse_amazon_history(data_dir: str | Path) -> List[AmazonPayment]:
     # regex for payment string: "Account: YYYY-MM-DD: €XX.XX; "
     payment_re = re.compile(r"(\d{4}-\d{2}-\d{2}): [€]?(\d+\.\d{2})")
 
-    for csv_file in data_path.glob("amazon_order_history*.csv"):
+    for csv_file in data_path.rglob("amazon_order_history*.csv"):
         logger.debug("Parsing Amazon history: %s", csv_file)
         try:
             with open(csv_file, encoding="utf-8") as f:

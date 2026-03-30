@@ -50,8 +50,8 @@ def run_import(
     # Phase 1: Ingestion
     statement_data = None
     if filepath.suffix.lower() == ".pdf":
-        from fintrack.pdf_parser import parse_ing_pdf
-        statement_data = parse_ing_pdf(filepath)
+        from fintrack.pdf_parser import parse_pdf
+        statement_data = parse_pdf(filepath)
     else:
         from fintrack.parser import parse_dkb_csv, parse_ing_csv, parse_comdirect_csv
 
