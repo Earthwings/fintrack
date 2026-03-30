@@ -8,6 +8,8 @@ accounts:
     iban: "...5620"
     owner: "Dennis"
     type: "individual"
+    icon: "user"
+    color: "#4299e1" # Blue
     patterns:
       - "5407795620"
       - "Girokonto_Dennis"
@@ -19,6 +21,8 @@ accounts:
     iban: "...9262"
     owner: "Gemeinsam"
     type: "joint"
+    icon: "users"
+    color: "#f687b3" # Pink
     patterns:
       - "5435609262"
       - "Gemeinschaftskonto"
@@ -26,9 +30,11 @@ accounts:
   - id: dennis_smart_ing
     name: "Dennis Smart-Konto"
     bank: "ING"
-    iban: "...34510"  # Extracted from filename 5575734510 if IBAN is long
+    iban: "...34510"
     owner: "Dennis"
     type: "individual"
+    icon: "user"
+    color: "#4299e1"
     patterns:
       - "5575734510"
       - "Smart_Konto"
@@ -39,6 +45,8 @@ accounts:
     iban: "...0571"
     owner: "Dennis"
     type: "savings"
+    icon: "wallet"
+    color: "#4299e1"
     patterns:
       - "5501790571"
       - "Extra_Konto_5501790571"
@@ -49,6 +57,8 @@ accounts:
     iban: "...9680"
     owner: "Mattis"
     type: "savings"
+    icon: "smile"
+    color: "#48bb78" # Green
     patterns:
       - "5582179680"
       - "Extra_Konto_5582179680"
@@ -59,6 +69,8 @@ accounts:
     iban: "...4399"
     owner: "Mattis"
     type: "savings"
+    icon: "smile"
+    color: "#48bb78"
     patterns:
       - "5596094399"
   
@@ -68,6 +80,8 @@ accounts:
     iban: "...9049"
     owner: "Lucas"
     type: "savings"
+    icon: "baby"
+    color: "#ecc94b" # Yellow/Amber
     patterns:
       - "5585999049"
 
@@ -77,6 +91,8 @@ accounts:
     iban: "...9720"
     owner: "Dennis"
     type: "individual"
+    icon: "user"
+    color: "#4299e1"
     patterns:
       - "1035729720"
   
@@ -86,6 +102,8 @@ accounts:
     iban: "...8354"
     owner: "Dennis"
     type: "individual"
+    icon: "user"
+    color: "#4299e1"
     patterns:
       - "1022078354"
 
@@ -95,6 +113,8 @@ accounts:
     iban: "...9424"
     owner: "Dennis"
     type: "individual"
+    icon: "user"
+    color: "#4299e1"
     patterns:
       - "9777029424"
 
@@ -103,5 +123,7 @@ accounts:
     bank: "ING"
     owner: "Dennis"
     type: "savings"
+    icon: "wallet"
+    color: "#4299e1"
     patterns:
       - "Sparkonten"

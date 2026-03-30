@@ -21,6 +21,7 @@ from fintrack.categories import CATEGORIES, SUB_LABELS
 from fintrack.db import get_session, init_db
 from fintrack.i18n import TRANSLATIONS, get_color, get_icon, translate
 from fintrack.models import Transaction, Statement
+from fintrack.parser import load_accounts, format_account_name
 from fintrack.pipeline import run_import
 from fintrack.rules import load_rules
 
@@ -736,6 +737,15 @@ async def accounts_overview(request: Request):
     account_counts = {a: c for a, c in counts}
     accounts = sorted([a for a in account_counts.keys() if a])
 
+    # Map formatted names to icons and colors from accounts.yaml
+    accounts_config = load_accounts()
+    icon_map = {}
+    color_map = {}
+    for acc in accounts_config:
+        fmt_name = format_account_name(acc["owner"], acc["bank"], acc.get("iban"), acc["type"])
+        icon_map[fmt_name] = acc.get("icon", "wallet")
+        color_map[fmt_name] = acc.get("color", "var(--accent)")
+
     return templates.TemplateResponse(
         request=request,
         name="accounts.html",
@@ -743,6 +753,8 @@ async def accounts_overview(request: Request):
             "request": request,
             "accounts_data": accounts_data,
             "account_counts": account_counts,
+            "account_icons": icon_map,
+            "account_colors": color_map,
             "review_count": _review_count(session),
             "accounts": accounts,
             "current_account": None,

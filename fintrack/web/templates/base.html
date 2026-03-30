@@ -5,8 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}FinTrack{% endblock %}</title>
   <link rel="stylesheet" href="/static/style.css">
+  <script src="https://unpkg.com/lucide@latest"></script>
 </head>
 <body>
+  <script>lucide.createIcons();</script>
   <header class="navbar">
     <a href="/" class="brand">💰 FinTrack</a>
     <nav>
@@ -26,5 +28,6 @@
   <main class="container">
     {% block content %}{% endblock %}
   </main>
+  <script>lucide.createIcons();</script>
 </body>
 </html>

@@ -9,9 +9,11 @@
 <div class="quick-links" style="margin-bottom: 2rem;">
   {% for account, count in account_counts.items() %}
   {% if account %}
-  <div class="card" style="flex: 1; min-width: 200px; margin-bottom: 0;">
+  <div class="card" style="flex: 1; min-width: 200px; margin-bottom: 0; border-top: 3px solid {{ account_colors.get(account, 'var(--accent)') }};">
     <div style="display: flex; align-items: center; gap: 0.75rem;">
-      <div style="font-size: 1.5rem;">🏦</div>
+      <div style="font-size: 1.5rem; color: {{ account_colors.get(account, 'var(--accent)') }}; display: flex; align-items: center;">
+        <i data-lucide="{{ account_icons.get(account, 'wallet') }}" style="width: 24px; height: 24px;"></i>
+      </div>
       <div>
         <div style="font-weight: 600; font-size: 0.95rem;">{{ account }}</div>
         <div style="font-size: 0.8rem; color: var(--text-muted);">{{ count }} Buchungen</div>
@@ -35,7 +37,10 @@
     {% for account, stmt_list in accounts_data.items() %}
     {% if account %}
     <div class="timeline-account">
-      <div class="timeline-account-name">{{ account }}</div>
+      <div class="timeline-account-name" style="display: flex; align-items: center; gap: 0.5rem; color: {{ account_colors.get(account, 'var(--text)') }}; font-weight: 500;">
+        <i data-lucide="{{ account_icons.get(account, 'wallet') }}" style="width: 14px; height: 14px; color: {{ account_colors.get(account, 'var(--accent)') }};"></i>
+        {{ account }}
+      </div>
       <div class="timeline-track">
         {% for s in stmt_list %}
         <div class="timeline-bar" 
