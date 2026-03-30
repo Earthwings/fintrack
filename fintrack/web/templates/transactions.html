@@ -45,23 +45,34 @@
   <input type="hidden" name="redirect_url" value="{{ request.url }}">
   <div class="tx-list">
     {% for tx in transactions %}
-    <div class="tx-row {% if tx.is_anomaly %}anomaly-row{% endif %}">
+    <div class="tx-row {% if tx.status == 'needs_review' %}anomaly-row{% endif %}">
       <input type="checkbox" name="tx_ids" value="{{ tx.id }}" class="tx-checkbox" onchange="updateSelection()">
-      <span class="tx-date-sm">{{ tx.date.strftime('%d.%m.%y') }}</span>
+      
+      <div class="tx-date-meta">
+        <span class="tx-date-sm">{{ tx.date.strftime('%d.%m.%y') }}</span>
+        <div class="tx-account-badge" style="border-left-color: {{ account_colors.get(tx.account, 'var(--accent)') }};" title="{{ tx.account }}">
+           <i data-lucide="{{ account_icons.get(tx.account, 'wallet') }}"></i>
+           <span>{{ account_shorts.get(tx.account, tx.account[:8]) }}</span>
+        </div>
+      </div>
+
       <div class="tx-details">
-        <div class="tx-recipient-sm">{{ tx.recipient[:35] }}</div>
+        <div class="tx-recipient-sm">{{ tx.recipient[:45] }}</div>
         {% if tx.purpose %}
-        <div class="tx-purpose-sm">{{ tx.purpose[:50] }}</div>
-        {% endif %}
-        {% if tx.context %}
-        <div class="tx-context" title="{{ tx.context }}">📦 {{ tx.context[:60] }}{% if tx.context|length > 60 %}...{% endif %}</div>
+        <div class="tx-purpose-sm">{{ tx.purpose[:60] }}</div>
         {% endif %}
       </div>
-      <span class="tx-cat-badge">{{ tx.category | t if tx.category else '–' }}</span>
-      <span class="tx-amount {% if tx.amount < 0 %}negative{% else %}positive{% endif %}">
-        {{ "%+.2f"|format(tx.amount) }} €
-      </span>
-      <a href="/edit/{{ tx.id }}" class="edit-link">✏</a>
+
+      <div class="tx-amount-cat">
+        <span class="tx-amount {% if tx.amount < 0 %}negative{% else %}positive{% endif %}">
+          {{ "%.2f"|format(tx.amount) }} €
+        </span>
+        <span class="tx-cat-badge">{{ tx.category | t if tx.category else 'Unkategorisiert' }}</span>
+      </div>
+
+      <a href="/edit/{{ tx.id }}" class="edit-link" title="Bearbeiten">
+        <i data-lucide="chevron-right"></i>
+      </a>
     </div>
     {% else %}
     <p class="empty">Keine Buchungen gefunden.</p>

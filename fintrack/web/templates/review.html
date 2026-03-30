@@ -30,14 +30,25 @@
   </div>
 {% else %}
   {% for tx in transactions %}
-  <div class="review-card {% if tx.is_anomaly %}anomaly{% endif %}">
-    <div class="tx-header">
-      <span class="tx-date">{{ tx.date.strftime('%d.%m.%y') }}</span>
-      <span class="tx-amount {% if tx.amount < 0 %}negative{% else %}positive{% endif %}">
-        {{ "%+.2f"|format(tx.amount) }} €
-      </span>
+  <div class="review-card {% if tx.status == 'needs_review' %}anomaly{% endif %}">
+    <div style="display: grid; grid-template-columns: 4.5rem 1fr auto; gap: 0.75rem; align-items: flex-start; margin-bottom: 0.75rem;">
+      <div class="tx-date-meta">
+        <span class="tx-date-sm">{{ tx.date.strftime('%d.%m.%y') }}</span>
+        <div class="tx-account-badge" style="border-left-color: {{ account_colors.get(tx.account, 'var(--accent)') }};" title="{{ tx.account }}">
+           <i data-lucide="{{ account_icons.get(tx.account, 'wallet') }}"></i>
+           <span>{{ account_shorts.get(tx.account, tx.account[:8]) }}</span>
+        </div>
+      </div>
+      <div class="tx-details">
+        <div class="tx-recipient-sm" style="white-space: normal; font-size: 1rem;">{{ tx.recipient }}</div>
+        {% if tx.purpose %}
+        <div class="tx-purpose-sm" style="white-space: normal;">{{ tx.purpose }}</div>
+        {% endif %}
+      </div>
+      <div class="tx-amount {% if tx.amount < 0 %}negative{% else %}positive{% endif %}">
+        {{ "%.2f"|format(tx.amount) }} €
+      </div>
     </div>
-    <div class="tx-recipient">{{ tx.recipient }}</div>
     {% if tx.purpose %}
       <div class="tx-purpose">{{ tx.purpose }}</div>
     {% endif %}

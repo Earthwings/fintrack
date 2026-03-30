@@ -82,6 +82,26 @@ def _month_name(m: int, style: str = "full") -> str:
     return short if style == "short" else full
 
 
+def _get_account_meta() -> tuple[dict[str, str], dict[str, str], dict[str, str]]:
+    """Returns (icon_map, color_map, short_name_map)."""
+    accounts_config = load_accounts()
+    icon_map = {}
+    color_map = {}
+    short_map = {}
+    for acc in accounts_config:
+        fmt_name = format_account_name(acc["owner"], acc["bank"], acc.get("iban"), acc["type"])
+        icon_map[fmt_name] = acc.get("icon", "wallet")
+        color_map[fmt_name] = acc.get("color", "var(--accent)")
+        
+        # Short name: Bank + Iban Suffix (e.g. ING ...5620)
+        short = acc["bank"]
+        if acc.get("iban"):
+            short += f" {acc['iban']}"
+        short_map[fmt_name] = short
+
+    return icon_map, color_map, short_map
+
+
 # ------------------------------------------------------------------
 # Routes
 # ------------------------------------------------------------------
@@ -135,6 +155,7 @@ async def dashboard(
                 "date": tx.date.strftime("%d.%m"),
                 "recipient": tx.recipient[:25] + ("..." if len(tx.recipient) > 25 else ""),
                 "amount": float(abs(tx.amount)),
+                "account": tx.account,
             }
         )
 
@@ -237,6 +258,7 @@ async def transactions_page(
     ]
     session.close()
 
+    icon_map, color_map, short_map = _get_account_meta()
     return templates.TemplateResponse(
         request=request,
         name="transactions.html",
@@ -260,6 +282,9 @@ async def transactions_page(
             "trip_tags": trip_tags,
             "review_count": review_count,
             "accounts": sorted([r[0] for r in session.query(Transaction.account).distinct().all() if r[0]]),
+            "account_icons": icon_map,
+            "account_colors": color_map,
+            "account_shorts": short_map,
         },
     )
 
@@ -320,6 +345,7 @@ async def review_page(
     review_count = _review_count(session)
     session.close()
 
+    icon_map, color_map, short_map = _get_account_meta()
     return templates.TemplateResponse(
         request=request,
         name="review.html",
@@ -342,6 +368,9 @@ async def review_page(
                 "max_amount": max_amount,
                 "account": account,
             },
+            "account_icons": icon_map,
+            "account_colors": color_map,
+            "account_shorts": short_map,
         },
     )
 
@@ -407,6 +436,7 @@ async def edit_page(request: Request, tx_id: int):
     review_count = _review_count(session)
     session.close()
 
+    icon_map, color_map, short_map = _get_account_meta()
     return templates.TemplateResponse(
         request=request,
         name="review.html",
@@ -422,6 +452,9 @@ async def edit_page(request: Request, tx_id: int):
             "total": 1,
             "page": 1,
             "page_size": 20,
+            "account_icons": icon_map,
+            "account_colors": color_map,
+            "account_shorts": short_map,
         },
     )
 

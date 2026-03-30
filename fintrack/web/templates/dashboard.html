@@ -54,7 +54,7 @@
           {% for tx in item.txs %}
           <div class="tt-row">
             <span class="tt-date">{{ tx.date }}</span>
-            <span class="tt-rec" title="{{ tx.recipient }}">{{ tx.recipient }}</span>
+            <span class="tt-rec" title="{{ tx.recipient }} ({{ tx.account or 'Unknown' }})">{{ tx.recipient }}</span>
             <span class="tt-amt">{{ "%.2f"|format(tx.amount) }} €</span>
           </div>
           {% endfor %}
