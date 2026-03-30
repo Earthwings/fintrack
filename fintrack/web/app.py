@@ -38,6 +38,7 @@ templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 templates.env.filters["t"] = translate
 templates.env.filters["icon"] = get_icon
 templates.env.filters["color"] = get_color
+SORTED_CATEGORIES = sorted([c for c in CATEGORIES if c != "Other"], key=translate) + (["Other"] if "Other" in CATEGORIES else [])
 
 app = FastAPI(title="FinTrack")
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
@@ -265,7 +266,7 @@ async def transactions_page(
         context={
             "request": request,
             "transactions": txs,
-            "categories": CATEGORIES,
+            "categories": SORTED_CATEGORIES,
             "page": page,
             "total": total,
             "page_size": PAGE_SIZE,
@@ -359,7 +360,7 @@ async def review_page(
         context={
             "request": request,
             "transactions": txs,
-            "categories": CATEGORIES,
+            "categories": SORTED_CATEGORIES,
             "sub_labels": SUB_LABELS,
             "trip_tags": trip_tags,
             "translations": TRANSLATIONS,
@@ -451,7 +452,7 @@ async def edit_page(request: Request, tx_id: int):
         context={
             "request": request,
             "transactions": [tx] if tx else [],
-            "categories": CATEGORIES,
+            "categories": SORTED_CATEGORIES,
             "sub_labels": SUB_LABELS,
             "trip_tags": trip_tags,
             "translations": TRANSLATIONS,
@@ -578,7 +579,7 @@ async def trends_page(
         name="trends.html",
         context={
             "request": request,
-            "categories": CATEGORIES,
+            "categories": SORTED_CATEGORIES,
             "selected_category": category or "",
             "selected_period": period,
             "available_years": available_years,
