@@ -20,6 +20,8 @@ import re
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
+from typing import Any, Dict, List, Optional
+import yaml
 
 
 @dataclass
@@ -43,6 +45,50 @@ class ParsedStatement:
     start_date: date
     end_date: date
     transactions: list[RawTransaction]
+
+
+def load_accounts(accounts_path: str | Path = "accounts.yaml") -> List[Dict[str, Any]]:
+    """Load account metadata from YAML."""
+    path = Path(accounts_path)
+    if not path.exists():
+        return []
+    with open(path, encoding="utf-8") as fh:
+        data = yaml.safe_load(fh)
+        return data.get("accounts", []) if data else []
+
+
+def identify_account(
+    accounts: List[Dict[str, Any]],
+    iban: Optional[str] = None,
+    filename: Optional[str] = None,
+    text: Optional[str] = None,
+) -> Dict[str, Any] | None:
+    """Identify account metadata from IBAN, filename or text patterns."""
+    if not accounts:
+        return None
+        
+    # 1. Match by IBAN (exact or suffix)
+    if iban:
+        clean_iban = iban.replace(" ", "")
+        for acc in accounts:
+            acc_iban = acc.get("iban", "").replace(" ", "")
+            if acc_iban:
+                # If acc_iban is a suffix pattern like "...5620", check endswith
+                suffix = acc_iban.replace("...", "")
+                if clean_iban == acc_iban or clean_iban.endswith(suffix):
+                    return acc
+                
+    # 2. Match by patterns in filename or text
+    for acc in accounts:
+        patterns = acc.get("patterns", [])
+        for p in patterns:
+            p_str = str(p).lower()
+            if filename and p_str in filename.lower():
+                return acc
+            if text and p_str in text.lower():
+                return acc
+                
+    return None
 
 
 def format_account_name(name: str | None, bank: str, iban: str | None, account_type: str) -> str:
@@ -122,9 +168,21 @@ def parse_ing_csv(filepath: str | Path) -> ParsedStatement:
                     start_date = datetime.strptime(match.group(1), "%d.%m.%Y").date()
                     end_date = datetime.strptime(match.group(2), "%d.%m.%Y").date()
 
-    account_type = _detect_account_type(kontoname)
-    # Simplify owner name (e.g. "Girokonto Dennis Miri" -> "Dennis Miri")
-    owner = kontoname.replace("Girokonto", "").replace("Extra-Konto", "").strip()
+    # --- Identification ---
+    accounts = load_accounts()
+    acc_meta = identify_account(accounts, iban=iban, filename=source_file, text=kontoname)
+    
+    if acc_meta:
+        owner = acc_meta["owner"]
+        bank = acc_meta["bank"]
+        if not iban or len(iban) < 10:
+             iban = acc_meta.get("iban")
+        account_type = acc_meta["type"]
+    else:
+        account_type = _detect_account_type(kontoname)
+        # Simplify owner name (e.g. "Girokonto Dennis Miri" -> "Dennis Miri")
+        owner = kontoname.replace("Girokonto", "").replace("Extra-Konto", "").strip()
+        
     formatted_account = format_account_name(owner, bank, iban, account_type)
 
     # --- Find the data header row ---
@@ -229,6 +287,17 @@ def parse_dkb_csv(filepath: str | Path) -> ParsedStatement:
                     start_date = datetime.strptime(match.group(1), "%d.%m.%Y").date()
                     end_date = datetime.strptime(match.group(2), "%d.%m.%Y").date()
 
+    # --- Identification ---
+    accounts = load_accounts()
+    acc_meta = identify_account(accounts, iban=iban, filename=source_file)
+    
+    if acc_meta:
+        owner = acc_meta["owner"]
+        bank = acc_meta["bank"]
+        if not iban or len(iban) < 10:
+             iban = acc_meta.get("iban")
+        account_type = acc_meta["type"]
+    
     formatted_account = format_account_name(owner, bank, iban, account_type)
 
     data_start = None
@@ -317,6 +386,17 @@ def parse_comdirect_csv(filepath: str | Path) -> ParsedStatement:
     match = re.search(r"_(\d{10,})_", source_file)
     if match:
         iban = match.group(1)
+
+    # --- Identification ---
+    accounts = load_accounts()
+    acc_meta = identify_account(accounts, iban=iban, filename=source_file)
+    
+    if acc_meta:
+        owner = acc_meta["owner"]
+        bank = acc_meta["bank"]
+        if not iban or len(iban) < 10:
+             iban = acc_meta.get("iban")
+        account_type = acc_meta["type"]
 
     formatted_account = format_account_name(owner, bank, iban, account_type)
 

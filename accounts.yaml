@@ -1,0 +1,107 @@
+# FinTrack Account Configuration
+# Map IBANs/suffixes and filename patterns to owners and account types.
+
+accounts:
+  - id: dennis_giro_ing
+    name: "Dennis Girokonto"
+    bank: "ING"
+    iban: "...5620"
+    owner: "Dennis"
+    type: "individual"
+    patterns:
+      - "5407795620"
+      - "Girokonto_Dennis"
+      - "Girokonto_5407795620"
+  
+  - id: gemeinsam_giro_ing
+    name: "Gemeinsam Gemeinschaftskonto"
+    bank: "ING"
+    iban: "...9262"
+    owner: "Gemeinsam"
+    type: "joint"
+    patterns:
+      - "5435609262"
+      - "Gemeinschaftskonto"
+  
+  - id: dennis_smart_ing
+    name: "Dennis Smart-Konto"
+    bank: "ING"
+    iban: "...34510"  # Extracted from filename 5575734510 if IBAN is long
+    owner: "Dennis"
+    type: "individual"
+    patterns:
+      - "5575734510"
+      - "Smart_Konto"
+  
+  - id: dennis_extra_ing
+    name: "Dennis Extra-Konto"
+    bank: "ING"
+    iban: "...0571"
+    owner: "Dennis"
+    type: "savings"
+    patterns:
+      - "5501790571"
+      - "Extra_Konto_5501790571"
+
+  - id: mattis_extra_ing_1
+    name: "Mattis Extra-Konto"
+    bank: "ING"
+    iban: "...9680"
+    owner: "Mattis"
+    type: "savings"
+    patterns:
+      - "5582179680"
+      - "Extra_Konto_5582179680"
+  
+  - id: mattis_extra_ing_2
+    name: "Mattis Extra-Konto"
+    bank: "ING"
+    iban: "...4399"
+    owner: "Mattis"
+    type: "savings"
+    patterns:
+      - "5596094399"
+  
+  - id: lucas_extra_ing
+    name: "Lucas Extra-Konto"
+    bank: "ING"
+    iban: "...9049"
+    owner: "Lucas"
+    type: "savings"
+    patterns:
+      - "5585999049"
+
+  - id: dennis_giro_dkb_1
+    name: "Dennis Girokonto"
+    bank: "DKB"
+    iban: "...9720"
+    owner: "Dennis"
+    type: "individual"
+    patterns:
+      - "1035729720"
+  
+  - id: dennis_giro_dkb_2
+    name: "Dennis Girokonto"
+    bank: "DKB"
+    iban: "...8354"
+    owner: "Dennis"
+    type: "individual"
+    patterns:
+      - "1022078354"
+
+  - id: dennis_giro_comdirect
+    name: "Dennis Girokonto"
+    bank: "comdirect"
+    iban: "...9424"
+    owner: "Dennis"
+    type: "individual"
+    patterns:
+      - "9777029424"
+
+  - id: dennis_savings_ing_misc
+    name: "Dennis Sparkonto"
+    bank: "ING"
+    owner: "Dennis"
+    type: "savings"
+    patterns:
+      - "Sparkonten"

@@ -11,7 +11,13 @@ import subprocess
 from datetime import date, datetime
 from pathlib import Path
 
-from fintrack.parser import ParsedStatement, RawTransaction, format_account_name
+from fintrack.parser import (
+    ParsedStatement, 
+    RawTransaction, 
+    format_account_name, 
+    load_accounts, 
+    identify_account
+)
 
 logger = logging.getLogger(__name__)
 
@@ -61,15 +67,7 @@ def parse_ing_pdf(filepath: str | Path) -> ParsedStatement:
 
     # --- Extract metadata ---
     header_section = "\n".join(lines[:30])
-    account_type = _detect_account_type(header_section)
-
-    if account_type == "smart":
-        logger.info(f"Ignoring Smart/Scalable account statement: {source_file}")
-        return ParsedStatement(
-            account="Scalable Smart", bank="ING", iban=None, 
-            start_date=date.today(), end_date=date.today(), transactions=[]
-        )
-
+    
     bank = "ING"
     iban = None
     start_date = None
@@ -85,25 +83,46 @@ def parse_ing_pdf(filepath: str | Path) -> ParsedStatement:
     if match:
         end_date = datetime.strptime(match.group(1), "%d.%m.%Y").date()
 
-    # Owner name inference - look for "Girokonto [Name]" or "Extra-Konto [Name]"
-    owner = "Unknown"
-    if "Girokonto" in header_section:
-        match = re.search(r"Girokonto\s+([A-Za-z\s]+)", header_section)
-        if match:
-            owner = match.group(1).split("\n")[0].strip()
-    elif "Extra-Konto" in header_section:
-        match = re.search(r"Extra-Konto\s+([A-Za-z\s]+)", header_section)
-        if match:
-            owner = match.group(1).split("\n")[0].strip()
+    # --- Identification ---
+    accounts = load_accounts()
+    acc_meta = identify_account(accounts, iban=iban, filename=source_file, text=header_section)
     
-    # Clean owner name from common keywords
-    owner = owner.replace("Girokonto", "").replace("Extra-Konto", "").strip()
-    # Fallback to filename owner if "Unknown"
-    if owner == "Unknown" or not owner:
-        if "Mattis" in source_file: owner = "Mattis"
-        elif "Lucas" in source_file: owner = "Lucas"
-        elif "Miri" in source_file: owner = "Miri"
-        else: owner = "Dennis"
+    if acc_meta:
+        owner = acc_meta["owner"]
+        bank = acc_meta["bank"]
+        if not iban or len(iban) < 10:
+             iban = acc_meta.get("iban")
+        account_type = acc_meta["type"]
+    else:
+        # Fallback to heuristics
+        account_type = _detect_account_type(header_section)
+        
+        if account_type == "smart":
+            logger.info(f"Ignoring Smart/Scalable account statement: {source_file}")
+            return ParsedStatement(
+                account="Scalable Smart", bank="ING", iban=None, 
+                start_date=date.today(), end_date=date.today(), transactions=[]
+            )
+
+        # Owner name inference - look for "Girokonto [Name]" or "Extra-Konto [Name]"
+        owner = "Unknown"
+        if "Girokonto" in header_section:
+            match = re.search(r"Girokonto\s+([A-Za-z\s]+)", header_section)
+            if match:
+                owner = match.group(1).split("\n")[0].strip()
+        elif "Extra-Konto" in header_section:
+            match = re.search(r"Extra-Konto\s+([A-Za-z\s]+)", header_section)
+            if match:
+                owner = match.group(1).split("\n")[0].strip()
+        
+        # Clean owner name from common keywords
+        owner = owner.replace("Girokonto", "").replace("Extra-Konto", "").strip()
+        # Fallback to filename owner if "Unknown"
+        if owner == "Unknown" or not owner:
+            if "Mattis" in source_file: owner = "Mattis"
+            elif "Lucas" in source_file: owner = "Lucas"
+            elif "Miri" in source_file: owner = "Miri"
+            else: owner = "Dennis"
 
     formatted_account = format_account_name(owner, bank, iban, account_type)
 

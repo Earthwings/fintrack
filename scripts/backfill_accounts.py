@@ -2,56 +2,72 @@
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from fintrack.models import Transaction
-from fintrack.parser import format_account_name
+from fintrack.models import Transaction, Statement
+from fintrack.parser import format_account_name, load_accounts, identify_account
 
 # Database setup
 engine = create_engine("sqlite:///fintrack.db")
 Session = sessionmaker(bind=engine)
 session = Session()
 
-# Define mappings based on source_file patterns
-MAPPINGS = {
-    "5407795620": ("Dennis", "ING", "5407795620", "individual"),
-    "5420361300": ("Dennis", "ING", "5420361300", "savings"),
-    "5435609262": ("Gemeinsam", "ING", "5435609262", "joint"),
-    "5585999049": ("Lucas", "ING", "5585999049", "savings"),
-    "5596094399": ("Mattis", "ING", "5596094399", "savings"),
-    "5582179680": ("Miri", "ING", "5582179680", "savings"),
-    "DE56120300001035729720": ("Dennis", "DKB", "DE56120300001035729720", "individual"),
-    "DE33120300001022078354": ("Dennis", "DKB", "DE33120300001022078354", "individual"),
-    "9777029424": ("Dennis", "comdirect", "9777029424", "individual"),
-}
+def backfill_accounts():
+    accounts = load_accounts()
+    print(f"Loaded {len(accounts)} accounts from accounts.yaml")
 
-def backfill():
-    txs = session.query(Transaction).filter(Transaction.account == None).all()
-    print(f"Found {len(txs)} transactions without account.")
+    # Re-process ALL transactions to ensure consistency
+    txs = session.query(Transaction).all()
+    print(f"Found {len(txs)} transactions to check.")
     
     updates = 0
     for tx in txs:
-        source = tx.source_file or ""
-        found = False
-        for pattern, (owner, bank, iban, acc_type) in MAPPINGS.items():
-            if pattern in source:
-                tx.account = format_account_name(owner, bank, iban, acc_type)
-                found = True
-                break
+        source_file = tx.source_file or ""
         
-        if not found:
-            # Fallback heuristics
-            if "girokonto" in source.lower() and "dennis" in source.lower():
-                 tx.account = format_account_name("Dennis", "ING", None, "individual")
-            elif "extra-konto" in source.lower() and "dennis" in source.lower():
-                 tx.account = format_account_name("Dennis", "ING", None, "savings")
-            else:
-                 tx.account = "Unknown"
+        # Try to identify account
+        acc_meta = identify_account(accounts, filename=source_file)
         
-        updates += 1
-        if updates % 100 == 0:
-            print(f"Processed {updates} transactions...")
+        new_account = "Unknown"
+        if acc_meta:
+            new_account = format_account_name(
+                acc_meta["owner"], 
+                acc_meta["bank"], 
+                acc_meta.get("iban"), 
+                acc_meta["type"]
+            )
+        
+        if tx.account != new_account:
+            tx.account = new_account
+            updates += 1
+            
+        if (updates + 1) % 500 == 0:
+            print(f"Checked {(updates + 1)} transactions, {updates} updated so far...")
 
     session.commit()
-    print(f"Back-fill complete. Updated {updates} transactions.")
+    print(f"Transaction back-fill complete. Updated {updates} transactions.")
+
+def backfill_statements():
+    """Update statement names as well."""
+    accounts = load_accounts()
+    statements = session.query(Statement).all()
+    print(f"Found {len(statements)} statements to check.")
+    
+    updates = 0
+    for st in statements:
+        acc_meta = identify_account(accounts, iban=st.iban, filename=st.filename)
+        
+        if acc_meta:
+            new_account = format_account_name(
+                acc_meta["owner"], 
+                acc_meta["bank"], 
+                acc_meta.get("iban"), 
+                acc_meta["type"]
+            )
+            if st.account != new_account:
+                st.account = new_account
+                updates += 1
+    
+    session.commit()
+    print(f"Statement back-fill complete. Updated {updates} statements.")
 
 if __name__ == "__main__":
-    backfill()
+    backfill_accounts()
+    backfill_statements()
