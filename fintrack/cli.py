@@ -293,6 +293,7 @@ def apply_rules_cmd(
 @app.command(name="reprocess-amazon")
 def reprocess_amazon(
     all: bool = typer.Option(False, "--all", help="Reprocess even manually corrected transactions"),
+    verbose: bool = typer.Option(False, "--verbose", help="Show detailed categorization results"),
     config: str = typer.Option("config.yaml", help="Config file path"),
 ) -> None:
     """Re-categorize Amazon transactions using order history context."""
@@ -315,6 +316,23 @@ def reprocess_amazon(
         console.print("[yellow]Keine passenden Amazon-Buchungen gefunden.[/yellow]")
         return
 
+    from fintrack.amazon import get_amazon_context, parse_amazon_history
+    from fintrack.llm import llm_categorize
+
+    # Assuming 'data' directory relative to project root
+    history = parse_amazon_history("data")
+    
+    # Pre-filter for matching context
+    to_process = []
+    for tx in txs:
+        ctx = get_amazon_context(history, tx.date, tx.amount)
+        if ctx:
+            to_process.append((tx, ctx))
+            
+    if not to_process:
+        console.print("[yellow]Keine Amazon-Buchungen mit passendem Order-History Kontext gefunden.[/yellow]")
+        return
+
     from rich.progress import (
         BarColumn,
         Progress,
@@ -323,13 +341,7 @@ def reprocess_amazon(
         TimeRemainingColumn,
     )
 
-    from fintrack.amazon import get_amazon_context, parse_amazon_history
-    from fintrack.llm import llm_categorize
-
-    # Assuming 'data' directory relative to project root
-    history = parse_amazon_history("data")
-
-    console.print(f"[cyan]Verarbeite {len(txs)} Amazon-Buchungen...[/cyan]")
+    console.print(f"[cyan]Verarbeite {len(to_process)} Amazon-Buchungen mit Kontext...[/cyan]")
 
     with Progress(
         SpinnerColumn(),
@@ -337,15 +349,11 @@ def reprocess_amazon(
         BarColumn(),
         TextColumn("[progress.percentage]{task.percentage:>3.0f}%"),
         TimeRemainingColumn(),
+        disable=verbose, # Disable progress bar if verbose to avoid messy terminal
     ) as progress:
-        task = progress.add_task("KI Analyse", total=len(txs))
+        task = progress.add_task("KI Analyse", total=len(to_process))
         updated = 0
-        for tx in txs:
-            amazon_context = get_amazon_context(history, tx.date, tx.amount)
-            if not amazon_context:
-                # User requested: only process if we have matches in order history
-                continue
-
+        for tx, amazon_context in to_process:
             tx.context = amazon_context
             from fintrack.categories import get_restricted_categories
 
@@ -362,13 +370,19 @@ def reprocess_amazon(
                 allowed_categories=allowed_cats,
             )
             if category:
+                if verbose:
+                    ctx_short = (amazon_context[:75] + "..") if len(amazon_context) > 75 else amazon_context
+                    console.print(f"[bold]{tx.date}[/bold] {tx.amount:+.2f}€: [blue]{ctx_short}[/blue] -> [green]{category}[/green]")
+                
                 tx.category = category
                 tx.status = "llm_categorized"
                 # Clear anomaly flag during re-categorization
                 tx.is_anomaly = False
                 tx.anomaly_reason = None
                 updated += 1
-            progress.advance(task)
+            
+            if not verbose:
+                progress.advance(task)
 
         session.commit()
 
