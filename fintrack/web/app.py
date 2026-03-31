@@ -218,7 +218,9 @@ async def transactions_page(
 
     if q:
         search_filter = or_(
-            Transaction.recipient.ilike(f"%{q}%"), Transaction.purpose.ilike(f"%{q}%")
+            Transaction.recipient.ilike(f"%{q}%"),
+            Transaction.purpose.ilike(f"%{q}%"),
+            Transaction.context.ilike(f"%{q}%"),
         )
         query = query.filter(search_filter)
 
@@ -320,7 +322,9 @@ async def review_page(
 
     if q:
         search_filter = or_(
-            Transaction.recipient.ilike(f"%{q}%"), Transaction.purpose.ilike(f"%{q}%")
+            Transaction.recipient.ilike(f"%{q}%"),
+            Transaction.purpose.ilike(f"%{q}%"),
+            Transaction.context.ilike(f"%{q}%"),
         )
         query = query.filter(search_filter)
 
