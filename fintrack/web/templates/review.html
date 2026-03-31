@@ -44,6 +44,12 @@
         {% if tx.purpose %}
         <div class="tx-purpose-sm" style="white-space: normal;">{{ tx.purpose }}</div>
         {% endif %}
+        {% if tx.context %}
+        <div class="tx-context-sm" style="font-size: 0.85rem; color: var(--text-muted); margin-top: 0.25rem;">
+           <i data-lucide="shopping-bag" style="width: 14px; height: 14px; vertical-align: text-bottom; margin-right: 4px;"></i>
+           <strong>Details:</strong> {{ tx.context }}
+        </div>
+        {% endif %}
       </div>
       <div class="tx-amount {% if tx.amount < 0 %}negative{% else %}positive{% endif %}">
         {{ "%.2f"|format(tx.amount) }} €

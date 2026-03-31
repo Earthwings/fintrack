@@ -61,6 +61,12 @@
         {% if tx.purpose %}
         <div class="tx-purpose-sm">{{ tx.purpose[:60] }}</div>
         {% endif %}
+        {% if tx.context %}
+        <div class="tx-context-sm">
+          <i data-lucide="shopping-bag" style="width: 12px; height: 12px; vertical-align: middle; margin-right: 2px;"></i>
+          {{ tx.context }}
+        </div>
+        {% endif %}
       </div>
 
       <div class="tx-amount-cat">

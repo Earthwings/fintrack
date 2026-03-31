@@ -39,3 +39,39 @@ SUB_LABELS: dict[str, list[str]] = {
 }
 
 CATEGORY_SET = set(CATEGORIES)
+
+# Blacklists for specific recipients
+AMAZON_BLACKLIST = [
+    "Income",
+    "Rent",
+    "Mortgage",
+    "Utilities",
+    "Insurance",
+    "Taxes",
+    "Savings & Investments",
+    "Transfers",
+    "Cash",
+]
+
+PAYPAL_BLACKLIST = [
+    "Income",
+    "Mortgage",
+    "Insurance",
+    "Taxes",
+    "Savings & Investments",
+    "Transfers",
+    "Cash",
+]
+
+
+def get_restricted_categories(recipient: str) -> list[str] | None:
+    """Returns a list of allowed categories for a given recipient, if restricted."""
+    r = recipient.lower()
+    if "amazon" in r or "amzn" in r:
+        blacklist = AMAZON_BLACKLIST
+    elif "paypal" in r:
+        blacklist = PAYPAL_BLACKLIST
+    else:
+        return None
+
+    return [c for c in CATEGORIES if c not in blacklist]

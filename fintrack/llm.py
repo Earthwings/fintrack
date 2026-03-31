@@ -13,21 +13,7 @@ from fintrack.models import Transaction
 
 logger = logging.getLogger(__name__)
 
-_SYSTEM_PROMPT = """\
-You are a personal finance categorization assistant.
-Your task is to assign exactly one category to a bank transaction.
-
-Available categories:
-{categories}
-
-Rules:
-- Respond with ONLY the category name, nothing else.
-- Do not explain your reasoning.
-- Do not add punctuation or quotes.
-- If order details are provided (e.g. for Amazon), use them to find the most specific category.
-- Only use 'Shopping' if no other specific category (like 'Home & Garden', 'Leisure', 'Electronics', etc.) fits.
-- If unsure, respond with: Other
-""".format(categories="\n".join(f"- {c}" for c in CATEGORIES))
+# System prompt template logic is now inside llm_categorize
 
 
 def _build_prompt(
@@ -96,6 +82,7 @@ def llm_categorize(
     model: str = "llama3.2:3b",
     base_url: str = "http://localhost:11434",
     amazon_context: Optional[str] = None,
+    allowed_categories: Optional[list[str]] = None,
 ) -> Optional[str]:
     """
     Ask the LLM to categorize a transaction.
@@ -104,26 +91,48 @@ def llm_categorize(
     examples = _fetch_similar(session, recipient, purpose)
     prompt = _build_prompt(recipient, raw_purpose or purpose, examples, amazon_context)
 
+    # Use restricted categories if provided, otherwise full list
+    cats_to_use = allowed_categories if allowed_categories else CATEGORIES
+    system_prompt = """\
+You are a personal finance categorization assistant.
+Your task is to assign exactly one category to a bank transaction.
+
+Available categories:
+{categories}
+
+Rules:
+- Respond with ONLY the category name, nothing else.
+- Do not explain your reasoning.
+- Do not add punctuation or quotes.
+- If order details are provided (e.g. for Amazon), use them to find the most specific category.
+- Only use 'Shopping' if no other specific category fits.
+- If unsure, respond with: Other
+""".format(categories="\n".join(f"- {c}" for c in cats_to_use))
+
     try:
         client = ollama.Client(host=base_url)
         response = client.chat(
             model=model,
             messages=[
-                {"role": "system", "content": _SYSTEM_PROMPT},
+                {"role": "system", "content": system_prompt},
                 {"role": "user", "content": prompt},
             ],
             options={"temperature": 0},
         )
         raw = response.message.content.strip()
-        # Validate against known categories
-        if raw in CATEGORY_SET:
+        
+        # Validate against allowed categories
+        valid_set = set(cats_to_use)
+        if raw in valid_set:
             return raw
+            
         # Try case-insensitive match
-        for cat in CATEGORIES:
+        for cat in cats_to_use:
             if cat.lower() == raw.lower():
                 return cat
-        logger.warning("LLM returned unknown category: %r", raw)
-        return None
+                
+        logger.warning("LLM returned unknown or restricted category: %r", raw)
+        return "Other" if "Other" in valid_set else None
     except Exception as exc:
         logger.error("Ollama call failed: %s", exc)
         return None

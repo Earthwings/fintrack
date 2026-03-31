@@ -342,7 +342,14 @@ def reprocess_amazon(
         updated = 0
         for tx in txs:
             amazon_context = get_amazon_context(history, tx.date, tx.amount)
+            if not amazon_context:
+                # User requested: only process if we have matches in order history
+                continue
+
             tx.context = amazon_context
+            from fintrack.categories import get_restricted_categories
+
+            allowed_cats = get_restricted_categories(tx.recipient)
 
             category = llm_categorize(
                 tx.recipient,
@@ -352,6 +359,7 @@ def reprocess_amazon(
                 model=model,
                 base_url=base_url,
                 amazon_context=amazon_context,
+                allowed_categories=allowed_cats,
             )
             if category:
                 tx.category = category

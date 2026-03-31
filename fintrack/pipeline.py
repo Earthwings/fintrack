@@ -168,6 +168,10 @@ def run_import(
                     amazon_context = get_amazon_context(amazon_history, tx.date, tx.amount)
                     tx.context = amazon_context
 
+                from fintrack.categories import get_restricted_categories
+
+                allowed_cats = get_restricted_categories(tx.recipient)
+
                 category = llm_categorize(
                     tx.recipient,
                     tx.purpose,
@@ -176,6 +180,7 @@ def run_import(
                     model=model,
                     base_url=base_url,
                     amazon_context=amazon_context,
+                    allowed_categories=allowed_cats,
                 )
                 if category:
                     tx.category = category
