@@ -1,8 +1,11 @@
 import json
 import logging
 import requests
+import re
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, timezone
+import lxml.html as html
+from typing import Any
 from lidlplus import LidlPlusApi
 from fpdf import FPDF
 
@@ -13,17 +16,17 @@ OUTPUT_DIR = Path("data/receipts/lidl")
 
 class LidlReceiptPDF(FPDF):
     def header(self):
-        self.set_font("Courier", "B", 16)
+        self.set_font("helvetica", "B", 16)
         self.cell(0, 10, "LIDL PLUS RECEIPT", ln=True, align="C")
         self.ln(5)
 
     def chapter_title(self, label):
-        self.set_font("Courier", "B", 12)
+        self.set_font("helvetica", "B", 12)
         self.cell(0, 10, label, ln=True, align="L")
         self.ln(2)
 
     def chapter_body(self, body):
-        self.set_font("Courier", "", 10)
+        self.set_font("helvetica", "", 10)
         self.multi_cell(0, 5, body)
         self.ln()
 
@@ -34,8 +37,8 @@ def generate_lidl_pdf(ticket, output_path):
     
     date_str = ticket.get("date", "Unknown Date")
     store = ticket.get("store", {}).get("name", "Unknown Store")
-    total = ticket.get("totalAmount", "0.00")
-    currency = ticket.get("currency", {}).get("symbol", "€")
+    total = str(ticket.get("totalAmount", "0.00")).replace("€", "EUR")
+    currency = str(ticket.get("currency", {}).get("symbol", "EUR")).replace("€", "EUR")
 
     pdf.chapter_title(f"Store: {store}")
     pdf.chapter_body(f"Date: {date_str}\nTotal: {total} {currency}")
@@ -43,7 +46,7 @@ def generate_lidl_pdf(ticket, output_path):
     pdf.chapter_title("Items")
     items_text = ""
     for item in ticket.get("itemsLine", []):
-        name = item.get("name", "Unknown Item")
+        name = str(item.get("name", "Unknown Item")).replace("’", "'").replace("“", "\"").replace("”", "\"")
         qty = item.get("quantity", "1")
         price = item.get("currentUnitPrice", "0.00")
         amount = item.get("originalAmount", "0.00")
@@ -168,9 +171,8 @@ def sync_lidl_receipts(country="DE", language="de"):
     # Monkey-patch or configuration for LidlPlusApi to use modern v23 Gateway
     class RobustLidlPlusApi(LidlPlusApi):
         _TIMEOUT = 60
-        # Version 23 on 'app' path is current for March 2026. 
-        # Note: No '/api/' segment, and it shouldn't contain the country
-        _TICKET_API = "https://appgateway.lidlplus.com/app/v23"
+        _BASE_API = "https://appgateway.lidlplus.com/app/v23"
+        _TICKET_API = "https://tickets.lidlplus.com/api/v2"
 
         def _default_headers(self):
             headers = super()._default_headers()
@@ -178,43 +180,146 @@ def sync_lidl_receipts(country="DE", language="de"):
                 "App-Version": "16.43.4",
                 "App": "com.lidl.eci.lidlplus",
                 "Operating-System": "Android",
-                "Accept-Language": "de-DE",
+                "OS-Version": "16",
+                "Model": "sdk_gphone64_x86_64",
+                "Brand": "Google",
+                "deviceid": "f7a31c44276c0651",
+                "Accept-Language": "de",
+                "Accept": "application/json",
+                "X-Country": "DE",
+                "X-App-Region": "DE",
+                "X-Accept-Language": "de",
+                "Accept-Encoding": "identity",
+                "Date": datetime.now(timezone.utc).strftime("%a, %d %b %Y %H:%M:%S GMT"),
                 "User-Agent": "okhttp/5.3.2"
             })
             return headers
 
         def tickets(self):
-            # The library appends "/{country}/tickets" -- but let's be explicit and robust
             url = f"{self._TICKET_API}/{self._country.upper()}/tickets"
+            params = {"pageNumber": 1, "onlyFavorite": "false"}
             headers = self._default_headers()
             headers["Authorization"] = f"Bearer {self.token}"
             logger.info(f"Fetching tickets from: {url}")
             
-            resp = requests.get(url, headers=headers, timeout=self._TIMEOUT)
+            resp = requests.get(url, params=params, headers=headers, timeout=self._TIMEOUT)
             if not resp.ok:
                 logger.error(f"Tickets Request failed: {resp.status_code} - {resp.text[:500]}")
                 return []
             
             try:
-                # v23 might return a different structure or just the list
                 data = resp.json()
-                return data.get("records", data) if isinstance(data, dict) else data
+                return data.get("tickets", []) if isinstance(data, dict) else data
             except Exception as e:
                 logger.error(f"JSON Decode Error for Tickets: {e}")
-                logger.error(f"Raw Response: {resp.text[:500]}")
                 return []
 
         def ticket(self, ticket_id):
-            detail_url = f"{self._TICKET_API}/{self._country.upper()}/tickets/{ticket_id}"
+            # Detail MUST be v3 for newer accounts
+            url = f"https://tickets.lidlplus.com/api/v3/{self._country.upper()}/tickets/{ticket_id}"
             headers = self._default_headers()
             headers["Authorization"] = f"Bearer {self.token}"
+            logger.info(f"Fetching ticket details from: {url}")
             
-            resp = requests.get(detail_url, headers=headers, timeout=self._TIMEOUT)
+            resp = requests.get(url, headers=headers, timeout=self._TIMEOUT)
+            print(f"DEBUG: Detail URL: {url} | Status: {resp.status_code}")
             if not resp.ok:
-                logger.error(f"Ticket detail request failed for {ticket_id}: {resp.status_code}")
+                logger.error(f"Ticket detail request failed for {ticket_id}: {resp.status_code} - {resp.text[:500]}")
                 return {}
             
-            return resp.json()
+            data = resp.json()
+            if not data:
+                print(f"DEBUG: Empty response body for {ticket_id}")
+                return {}
+            
+            # If itemsLine is missing in root (v3), parse htmlPrintedReceipt
+            if "itemsLine" not in data and "htmlPrintedReceipt" in data:
+                print(f"DEBUG: Parsing HTML receipt for {ticket_id}")
+                try:
+                    parsed = parse_html_receipt(data.get("date", ""), data["htmlPrintedReceipt"])
+                    if "itemsLine" in parsed:
+                        data["itemsLine"] = parsed["itemsLine"]
+                        print(f"DEBUG: Extracted {len(data['itemsLine'])} items from HTML for {ticket_id}")
+                except Exception as e:
+                    logger.error(f"Error parsing HTML receipt: {e}")
+            
+            return data
+
+    def parse_html_receipt(date_str: str, html_content: str) -> dict[str, Any]:
+        """Extracted from Andre0512/lidl-plus PR #22"""
+        if not html_content:
+            return {"date": date_str, "itemsLine": []}
+            
+        try:
+            dom = html.document_fromstring(html_content)
+        except Exception:
+            return {"date": date_str, "itemsLine": []}
+
+        receipt = {
+            "date": date_str,
+            "itemsLine": [],
+        }
+        
+        # Pattern for VAT line: " A", " B" at end of line
+        VAT_PATTERN = re.compile(r" [A-Z]$")
+
+        # Find spans with ID starting with purchase_list_line_
+        for node in dom.xpath(r".//span[starts-with(@id, 'purchase_list_line_')]"):
+            text = (node.text or "").strip()
+            if not text:
+                continue
+                
+            clazz = node.attrib.get("class", "")
+            classes = clazz.split()
+            
+            if not clazz:
+                # Might be a weighted item if it has no class but matches VAT pattern
+                if VAT_PATTERN.search(text):
+                    parts = text[:-2].split()
+                    if len(parts) >= 2:
+                        price = parts[-1]
+                        name = " ".join(parts[:-1])
+                        receipt["itemsLine"].append({
+                            "name": name,
+                            "originalAmount": price,
+                            "isWeight": True,
+                            "discounts": []
+                        })
+            elif "article" in classes:
+                quantity_text = node.get("data-art-quantity")
+                description = node.get("data-art-description")
+                unit_price = node.get("data-unit-price")
+                
+                if description:
+                    # Check if we already have this item (id is same for duplicates)
+                    # Often Lidl has multiple spans for the same line.
+                    if any(i["name"] == description for i in receipt["itemsLine"]):
+                        continue
+                        
+                    is_weight = False
+                    quantity = "1"
+                    if quantity_text:
+                        quantity = quantity_text
+                        if "," in quantity_text:
+                            is_weight = True
+                            
+                    receipt["itemsLine"].append({
+                        "name": description,
+                        "currentUnitPrice": unit_price,
+                        "isWeight": is_weight,
+                        "quantity": quantity,
+                        "discounts": []
+                    })
+            elif "discount" in classes:
+                # Matches last item
+                if receipt["itemsLine"]:
+                    # text often is like "-0,50 EUR"
+                    parts = text.split()
+                    if parts:
+                        amount = parts[-1].replace("EUR", "").strip()
+                        receipt["itemsLine"][-1]["discounts"].append({"amount": amount})
+
+        return receipt
 
     lidl = RobustLidlPlusApi(language=language, country=country, refresh_token=refresh_token)
     

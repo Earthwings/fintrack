@@ -391,35 +391,43 @@ def reprocess_amazon(
     console.print(f"[green]✓[/green] {updated} Amazon-Buchungen neu kategorisiert.")
 
 
-@receipts_app.command(name="sync")
-def sync_receipts(
-    path: Path = typer.Option("data/receipts/dm", help="Path to dm receipts"),
-    config: str = typer.Option("config.yaml", help="Config file path"),
-) -> None:
-    """Sync all PDF receipts from the filesystem to the database."""
+@receipts_app.command("sync")
+def receipts_sync_local(
+    path: Path = typer.Option(Path("data/receipts/dm"), help="Path to local receipts (dm PDFs or Lidl JSONs)"),
+    config: Path = typer.Option(Path("config.yaml"), help="Path to config.yaml"),
+):
+    """Process and link local receipts to transactions."""
     _setup(config)
     session = get_session()
 
-    from fintrack.receipts.processor import parse_dm_receipt
+    from fintrack.receipts.processor import parse_dm_receipt, parse_lidl_json
     from fintrack.models import Receipt, ReceiptItem, Transaction
 
-    files = list(path.glob("*.pdf"))
+    # Support multiple formats
+    files = []
+    for ext in ["*.pdf", "*.json"]:
+        files.extend(list(path.glob(ext)))
+    
     if not files:
-        console.print(f"[yellow]Keine PDFs in {path} gefunden.[/yellow]")
+        console.print(f"[yellow]Keine Belege in {path} gefunden.[/yellow]")
         return
 
-    console.print(f"[cyan]Verarbeite {len(files)} Belege...[/cyan]")
+    console.print(f"[cyan]Verarbeite {len(files)} Belege in {path}...[/cyan]")
     
     new_receipts = 0
     matched_txs = 0
 
     for f in files:
-        # Check if already in DB
         existing = session.query(Receipt).filter_by(source_file=f.name).first()
         if existing:
             continue
 
-        parsed = parse_dm_receipt(f)
+        parsed = None
+        if f.suffix.lower() == ".pdf":
+            parsed = parse_dm_receipt(f)
+        elif f.suffix.lower() == ".json":
+            parsed = parse_lidl_json(f)
+        
         if not parsed:
             continue
 
@@ -430,8 +438,7 @@ def sync_receipts(
         d_start = parsed.date
         d_end = d_start + timedelta(days=7)
         
-        # Search for dm transactions
-        # Increased robustness for recipient names
+        # Search for dm or lidl transactions
         potential_txs = session.query(Transaction).filter(
             Transaction.date.between(d_start, d_end),
             func.abs(Transaction.amount) == abs(parsed.total_amount),
@@ -440,7 +447,9 @@ def sync_receipts(
                 Transaction.recipient.ilike("%dm %"),
                 Transaction.recipient.ilike("%drogerie%"),
                 Transaction.purpose.ilike("%dm-%"),
-                Transaction.purpose.ilike("%dm %")
+                Transaction.purpose.ilike("%dm %"),
+                Transaction.recipient.ilike("%lidl%"),
+                Transaction.purpose.ilike("%lidl%")
             )
         ).all()
 
@@ -499,6 +508,16 @@ def sync_receipts(
     session.commit()
     console.print(f"[green]✓[/green] {new_receipts} neue Belege verarbeitet ({matched_txs} verknüpft).")
 
+
+@receipts_app.command("sync-lidl")
+def receipts_sync_lidl(
+    config: Path = typer.Option(Path("config.yaml"), help="Path to config.yaml"),
+):
+    """Sync receipts from Lidl Plus."""
+    from fintrack.receipts.lidl import sync_lidl_receipts
+    sync_lidl_receipts()
+    # After sync, we should also process/match the new files
+    receipts_sync_local(path=Path("data/receipts/lidl"), config=config)
 
 if __name__ == "__main__":
     app()

@@ -16,6 +16,10 @@ dependencies = [
     "pyyaml>=6.0.3",
     "watchfiles>=1.0.4",
     "rich>=14.3.3",
+    "requests>=2.32.0",
+    "fpdf2>=2.8.0",
+    "lidl-plus>=0.3.5",
+    "lxml>=5.3.1",
 ]
 
 [project.scripts]

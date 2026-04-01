@@ -169,6 +169,69 @@ def _create_item(name: str, qty: float, unit_price: float, total_price: float) -
         normalized_price=norm_price
     )
 
+def parse_lidl_json(filepath: str | Path) -> Optional[ParsedReceipt]:
+    """Parse a Lidl Plus JSON ticket."""
+    import json
+    filepath = Path(filepath)
+    try:
+        with open(filepath, "r") as f:
+            data = json.load(f)
+    except Exception as e:
+        logger.error(f"Failed to read Lidl JSON {filepath}: {e}")
+        return None
+
+    def _to_f(val) -> float:
+        if isinstance(val, (int, float)): return float(val)
+        if not val: return 0.0
+        try:
+            return float(str(val).replace(",", ".").replace("€", "").strip())
+        except:
+            return 0.0
+
+    items = []
+    for item in data.get("itemsLine", []):
+        name = item.get("name", "Unknown")
+        qty = _to_f(item.get("quantity", 1))
+        # unit price or total price from various possible keys
+        u_price = _to_f(item.get("currentUnitPrice", 0))
+        t_price = _to_f(item.get("originalAmount", 0))
+        
+        # Discounts
+        total_discount = 0.0
+        for d in item.get("discounts", []):
+            total_discount += _to_f(d.get("amount", 0))
+            
+        if t_price == 0 and u_price > 0:
+            t_price = u_price * qty
+            
+        # Apply discounts to total price
+        t_price -= total_discount
+            
+        items.append(_create_item(name, qty, u_price, t_price))
+
+    # Date handling
+    ds = data.get("date", "")
+    try:
+        # v3 date is often "2025-02-25T15:37:40"
+        if "T" in ds:
+            receipt_date = datetime.fromisoformat(ds.split(".")[0].replace("Z", "")).date()
+        else:
+            receipt_date = date.today()
+    except:
+        receipt_date = date.today()
+
+    store_name = "Lidl"
+    if "store" in data and "name" in data["store"]:
+        store_name = f"Lidl {data['store']['name']}"
+
+    return ParsedReceipt(
+        date=receipt_date,
+        total_amount=_to_f(data.get("totalAmount", 0)),
+        retailer=store_name,
+        items=items,
+        source_file=filepath.name
+    )
+
 def match_receipt_to_tx(receipts_dir: Path, tx_date: date, tx_amount: float, recipient: str, purpose: str) -> Optional[ParsedReceipt]:
     """
     Find a matching receipt PDF in the receipts directory for a given transaction.
