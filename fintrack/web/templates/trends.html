@@ -69,10 +69,10 @@
       barColor = '#6c63ff'; // Default accent
   }
 
-  const labels = {{ labels | safe }};
-  const data = {{ data_points | safe }};
-  const rawDates = {{ raw_dates | safe }};
-  const txPreviews = {{ tx_previews | safe }};
+  const labels = {{ labels | tojson }};
+  const data = {{ data_points | tojson }};
+  const rawDates = {{ raw_dates | tojson }};
+  const txPreviews = {{ tx_previews | tojson }};
   const selectedCategory = "{{ selected_category }}";
   const showTransfers = {{ 'true' if show_transfers else 'false' }};
   const period = "{{ selected_period }}";
