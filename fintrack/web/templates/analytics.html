@@ -13,8 +13,11 @@
         <div class="card-header-flex">
             <h2>Preis-Trend</h2>
             <form method="get" class="inline-filter">
+                <label class="checkbox-label" title="Preise auf 100g/ml normalisieren (falls Menge erkannt wurde)">
+                    <input type="checkbox" id="normalizeToggle" checked> Normalisiert
+                </label>
                 <input type="text" name="item_query" value="{{ item_query }}" placeholder="Produkt suchen..." class="input-text-sm">
-                <button type="submit" class="btn btn-primary btn-sm">Aktualisieren</button>
+                <button type="submit" class="btn btn-primary btn-sm">Suchen</button>
             </form>
         </div>
         <p class="card-subtitle">Preisentwicklung für "{{ item_query }}" über die Zeit</p>
@@ -32,8 +35,7 @@
             <form method="get" class="inline-filter">
                 <select name="child_metric" onchange="this.form.submit()" class="select-cat-sm">
                     <option value="Windeln" {% if child_metric == 'Windeln' %}selected{% endif %}>Windel-Größe</option>
-                    <option value="Gläschen" {% if child_metric == 'Gläschen' %}selected{% endif %}>Babynahrung (Preis)</option>
-                    <option value="Bircher" {% if child_metric == 'Bircher' %}selected{% endif %}>Müsli (Preis)</option>
+                    <option value="Gläschen" {% if child_metric == 'Gläschen' %}selected{% endif %}>Babynahrung (Altersempfehlung)</option>
                 </select>
             </form>
         </div>
@@ -42,6 +44,18 @@
         <div class="chart-container">
             <canvas id="kidsChart"></canvas>
             <div id="kidsEmpty" class="empty-msg" style="display: none;">Keine Daten für diesen Zeitraum/Kind gefunden.</div>
+        </div>
+    </section>
+
+    <!-- Row 3: Favorites (only for Gläschen) -->
+    <section id="favoritesSection" class="card analytics-card" style="display: none;">
+        <div class="card-header-flex">
+            <h2>Lieblings-Gläschen (Top 10)</h2>
+        </div>
+        <p class="card-subtitle">Am häufigsten gekaufte Sorten pro Kind (4-18 Monate)</p>
+        
+        <div class="chart-container" style="height: auto; min-height: 400px;">
+            <canvas id="favoritesChart"></canvas>
         </div>
     </section>
 </div>
@@ -56,49 +70,68 @@
     const itemQuery = "{{ item_query }}";
     
     const trendCtx = document.getElementById('itemTrendChart').getContext('2d');
-    const datasets = [];
-    
-    // Choose colors for different items
     const colors = ['#6c63ff', '#ff6b6b', '#4ecdc4', '#ffe66d', '#1a535c'];
-    let colorIdx = 0;
-    
-    for (const [group, points] of Object.entries(trendsData)) {
-        if (points.length < 1) continue; 
+    let itemTrendChart = null;
+
+    function updateTrendChart() {
+        const isNormalized = document.getElementById('normalizeToggle').checked;
+        const localDatasets = [];
+        let localColorIdx = 0;
         
-        datasets.push({
-            label: group,
-            data: points.map(p => ({ x: p.date, y: p.norm_price || p.price })),
-            borderColor: colors[colorIdx % colors.length],
-            backgroundColor: colors[colorIdx % colors.length] + '33',
-            tension: 0.3,
-            pointRadius: 4,
-            pointHitRadius: 10
-        });
-        colorIdx++;
-    }
+        for (const [group, points] of Object.entries(trendsData)) {
+            if (points.length < 1) continue; 
+            
+            localDatasets.push({
+                label: group,
+                data: points.map(p => ({ 
+                    x: p.date, 
+                    y: isNormalized ? (p.norm_price || p.price) : p.price 
+                })),
+                borderColor: colors[localColorIdx % colors.length],
+                backgroundColor: colors[localColorIdx % colors.length] + '33',
+                tension: 0.3,
+                pointRadius: 4,
+                pointHitRadius: 10
+            });
+            localColorIdx++;
+        }
 
-    if (datasets.length === 0) {
-        document.getElementById('itemTrendEmpty').style.display = 'block';
-        document.getElementById('itemTrendChart').style.display = 'none';
-    }
-
-    new Chart(trendCtx, {
-        type: 'line',
-        data: { datasets: datasets },
-        options: {
-            scales: {
-                x: { type: 'time', time: { unit: 'month' }, title: { display: true, text: 'Datum' } },
-                y: { title: { display: true, text: 'Preis (€)' } }
-            },
-            plugins: {
-                tooltip: {
-                    callbacks: {
-                        label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y.toFixed(2)} €`
+        if (itemTrendChart) {
+            itemTrendChart.data.datasets = localDatasets;
+            itemTrendChart.options.scales.y.title.text = isNormalized ? 'Normalisierter Preis (€ / 100g/ml)' : 'Einzelpreis (€ / Stk)';
+            itemTrendChart.update();
+        } else {
+            if (localDatasets.length === 0) {
+                document.getElementById('itemTrendEmpty').style.display = 'block';
+                document.getElementById('itemTrendChart').style.display = 'none';
+                return;
+            }
+            
+            itemTrendChart = new Chart(trendCtx, {
+                type: 'line',
+                data: { datasets: localDatasets },
+                options: {
+                    scales: {
+                        x: { type: 'time', time: { unit: 'month' }, title: { display: true, text: 'Datum' } },
+                        y: { title: { display: true, text: 'Normalisierter Preis (€ / 100g/ml)' } }
+                    },
+                    plugins: {
+                        tooltip: {
+                            callbacks: {
+                                label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y.toFixed(2)} €`
+                            }
+                        }
                     }
                 }
-            }
+            });
         }
-    });
+    }
+
+    // Initial render
+    updateTrendChart();
+
+    // Toggle listener
+    document.getElementById('normalizeToggle').addEventListener('change', updateTrendChart);
 
     // --- 2. Kids Comparison Chart ---
     const kidsData = {{ kids_json | safe }};
@@ -138,12 +171,15 @@
                 x: { 
                     title: { display: true, text: 'Alter in Monaten' },
                     min: 0,
-                    max: 48
+                    max: 38
                 },
                 y: { 
-                    title: { display: true, text: childMetric === 'Windeln' ? 'Größe' : 'Preis (€)' },
+                    title: { 
+                        display: true, 
+                        text: childMetric === 'Windeln' ? 'Größe' : (childMetric === 'Gläschen' ? 'Stufe (Monate)' : 'Preis (€)')
+                    },
                     ticks: {
-                        stepSize: childMetric === 'Windeln' ? 1 : undefined
+                        stepSize: (childMetric === 'Windeln' || childMetric === 'Gläschen') ? 1 : undefined
                     }
                 }
             },
@@ -159,6 +195,69 @@
             }
         }
     });
+    // --- 3. Favorites Chart (Top 10) ---
+    const favoritesData = {{ kids_favorites_json | safe }};
+    const favCtx = document.getElementById('favoritesChart').getContext('2d');
+    const favoritesSection = document.getElementById('favoritesSection');
+    
+    if (childMetric === 'Gläschen') {
+        favoritesSection.style.display = 'block';
+        
+        const favLabels = [];
+        const mattisCounts = [];
+        const lucasCounts = [];
+        
+        // Collect all unique labels from both kids
+        const allLabels = new Set();
+        Object.values(favoritesData).forEach(list => list.forEach(item => allLabels.add(item[0])));
+        const sortedLabels = Array.from(allLabels).sort();
+        
+        sortedLabels.forEach(label => {
+            favLabels.push(label);
+            
+            const mattisItem = favoritesData["Mattis"].find(i => i[0] === label);
+            mattisCounts.push(mattisItem ? mattisItem[1] : 0);
+            
+            const lucasItem = favoritesData["Lucas"].find(i => i[0] === label);
+            lucasCounts.push(lucasItem ? lucasItem[1] : 0);
+        });
+
+        new Chart(favCtx, {
+            type: 'bar',
+            data: {
+                labels: favLabels,
+                datasets: [
+                    {
+                        label: 'Mattis',
+                        data: mattisCounts,
+                        backgroundColor: kidColors["Mattis"],
+                        borderRadius: 4
+                    },
+                    {
+                        label: 'Lucas',
+                        data: lucasCounts,
+                        backgroundColor: kidColors["Lucas"],
+                        borderRadius: 4
+                    }
+                ]
+            },
+            options: {
+                indexAxis: 'y',
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: { 
+                        beginAtZero: true, 
+                        title: { display: true, text: 'Anzahl Käufe' },
+                        ticks: { stepSize: 1 }
+                    }
+                },
+                plugins: {
+                    legend: { position: 'top' }
+                }
+            }
+        });
+    }
 
 </script>
 
@@ -166,26 +265,44 @@
 .analytics-grid {
     display: grid;
     grid-template-columns: 1fr;
-    gap: 2rem;
+    gap: 1.5rem;
 }
 .analytics-card {
-    padding: 1.5rem;
+    padding: 1.2rem;
 }
 .card-header-flex {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 0.5rem;
+    margin-bottom: 0.2rem;
     flex-wrap: wrap;
     gap: 1rem;
 }
 .inline-filter {
     display: flex;
-    gap: 0.5rem;
+    align-items: center;
+    gap: 1rem;
+}
+.checkbox-label {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.9rem;
+    cursor: pointer;
+    user-select: none;
+    color: var(--text-dim);
+}
+.checkbox-label:hover {
+    color: var(--text-main);
+}
+.checkbox-label input {
+    width: 1.1rem;
+    height: 1.1rem;
+    cursor: pointer;
 }
 .chart-container {
-    height: 400px;
-    margin-top: 1rem;
+    height: 320px;
+    margin-top: 0.5rem;
 }
 .card-subtitle {
     color: var(--text-dim);

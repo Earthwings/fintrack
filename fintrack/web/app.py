@@ -814,29 +814,48 @@ async def analytics_page(
         "Mattis": date(2021, 1, 4),
         "Lucas": date(2023, 6, 22)
     }
-    
+    from collections import Counter
     kids_data = {}
+    kids_favorites = {}
+    
     for kid, bday in BIRTHTAGS.items():
         # Find relevant items (Windeln, Gläschen, etc.)
         # We attribute items to a kid based on purchase date and birthdate
         # Heuristic: Items bought after bday and before the next kid's "prime diaper time"
         # Since they overlap, we'll just show items that match keywords and are in a sensible age range (0-48 months)
         
+        if child_metric == "Gläschen":
+            search_filter = or_(
+                ReceiptItem.name.ilike("%Gläschen%"),
+                ReceiptItem.name.ilike("%5M%"),
+                ReceiptItem.name.ilike("%6M%"),
+                ReceiptItem.name.ilike("%8M%"),
+                ReceiptItem.name.ilike("%12M%")
+            )
+        else:
+            search_filter = ReceiptItem.name.ilike(f"%{child_metric}%")
+
         kid_items = (
             session.query(ReceiptItem.name, ReceiptItem.unit_price, Receipt.date)
             .join(Receipt, ReceiptItem.receipt_id == Receipt.id)
-            .filter(ReceiptItem.name.ilike(f"%{child_metric}%"))
+            .filter(search_filter)
             .order_by(Receipt.date.asc())
             .all()
         )
         
         points = []
+        item_counts = Counter()
         for row in kid_items:
             # Calculate age in months
             age_days = (row.date - bday).days
             age_months = age_days / 30.44
-            
-            if 0 <= age_months <= 48:
+            # Define age range based on metric
+            if child_metric == "Gläschen":
+                age_range = (4 <= age_months <= 18)
+            else:
+                age_range = (0 <= age_months <= 48)
+
+            if age_range:
                 # Try to extract "Size" for Windeln
                 val = None
                 if child_metric.lower() == "windeln":
@@ -854,10 +873,30 @@ async def analytics_page(
                             continue # Infants don't wear size 4
                         if kid == "Mattis" and age_months > 30 and val <= 3:
                             continue # Toddlers don't wear size 1-3
-                        if kid == "Mattis" and age_months >= 36:
+                    if kid == "Mattis" and age_months >= 36:
                             continue # Mattis stopped wearing diapers at 36 months
+                else:
+                    # For baby food, extract age stage (5M, 8M, 12M) - CASE SENSITIVE
+                    # Avoid ranges like 6-18M (often pacifiers)
+                    age_match = re.search(r"(?<!-)\b(\d+)M\b", row.name)
+                    if age_match:
+                        val = float(age_match.group(1))
+                        # Increment favorite counter for Gläschen items
+                        # Clean name slightly (remove 5M/8M etc if desired, but 
+                        # for now just the raw name is fine)
+                        item_counts[row.name] += 1
+                    elif "Gläschen" in row.name or "babylove" in row.name or "dmBio" in row.name:
+                        # Fallback for search query
+                        pass
                 
-                if val is not None or "Müsli" in child_metric: # Fallback count or price
+                # Only include baby food if we found a stage (no fallback to price here)
+                should_add = False
+                if child_metric == "Gläschen":
+                    should_add = (val is not None)
+                else:
+                    should_add = (val is not None or child_metric != "Windeln")
+
+                if should_add:
                     points.append({
                         "age": round(age_months, 1),
                         "value": val if val is not None else float(row.unit_price),
@@ -865,6 +904,8 @@ async def analytics_page(
                         "date": row.date.isoformat()
                     })
         kids_data[kid] = points
+        # Save top 10 favorites
+        kids_favorites[kid] = item_counts.most_common(10)
 
     review_count = _review_count(session)
     session.close()
@@ -877,6 +918,7 @@ async def analytics_page(
             "request": request,
             "trends_json": json.dumps(dict(trends_data)),
             "kids_json": json.dumps(kids_data),
+            "kids_favorites_json": json.dumps(kids_favorites),
             "item_query": item_query,
             "child_metric": child_metric,
             "review_count": review_count,
