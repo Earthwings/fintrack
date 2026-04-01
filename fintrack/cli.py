@@ -449,7 +449,10 @@ def receipts_sync_local(
                 Transaction.purpose.ilike("%dm-%"),
                 Transaction.purpose.ilike("%dm %"),
                 Transaction.recipient.ilike("%lidl%"),
-                Transaction.purpose.ilike("%lidl%")
+                Transaction.purpose.ilike("%lidl%"),
+                Transaction.recipient.ilike("%S. Digits%"),
+                Transaction.purpose.ilike("%Lidl Pay%"),
+                Transaction.purpose.ilike("%Lidl sagt Danke%")
             )
         ).all()
 

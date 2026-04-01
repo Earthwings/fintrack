@@ -195,24 +195,25 @@ def sync_lidl_receipts(country="DE", language="de"):
             })
             return headers
 
-        def tickets(self):
+        def tickets(self, page=1):
             url = f"{self._TICKET_API}/{self._country.upper()}/tickets"
-            params = {"pageNumber": 1, "onlyFavorite": "false"}
+            params = {"pageNumber": page, "onlyFavorite": "false"}
             headers = self._default_headers()
             headers["Authorization"] = f"Bearer {self.token}"
-            logger.info(f"Fetching tickets from: {url}")
+            logger.info(f"Fetching tickets page {page} from: {url}")
             
             resp = requests.get(url, params=params, headers=headers, timeout=self._TIMEOUT)
             if not resp.ok:
                 logger.error(f"Tickets Request failed: {resp.status_code} - {resp.text[:500]}")
-                return []
+                return {"tickets": []}
             
             try:
                 data = resp.json()
-                return data.get("tickets", []) if isinstance(data, dict) else data
+                # Return full dict to allow access to totalCount/pageNumber
+                return data if isinstance(data, dict) else {"tickets": data}
             except Exception as e:
                 logger.error(f"JSON Decode Error for Tickets: {e}")
-                return []
+                return {"tickets": []}
 
         def ticket(self, ticket_id):
             # Detail MUST be v3 for newer accounts
@@ -324,10 +325,26 @@ def sync_lidl_receipts(country="DE", language="de"):
     lidl = RobustLidlPlusApi(language=language, country=country, refresh_token=refresh_token)
     
     logger.info("Fetching Lidl tickets...")
-    tickets = lidl.tickets()
-    logger.info(f"Found {len(tickets)} tickets.")
+    all_tickets = []
+    page = 1
+    while True:
+        data = lidl.tickets(page)
+        page_tickets = data.get("tickets", [])
+        if not page_tickets:
+            break
+        
+        all_tickets.extend(page_tickets)
+        total = data.get("totalCount", 0)
+        
+        logger.info(f"Fetched page {page} ({len(page_tickets)} tickets). Total so far: {len(all_tickets)}/{total}")
+        
+        if len(all_tickets) >= total or len(page_tickets) < 10: # Safety break
+            break
+        page += 1
+        
+    logger.info(f"Found {len(all_tickets)} tickets in total.")
 
-    for ticket_meta in tickets:
+    for ticket_meta in all_tickets:
         ticket_id = ticket_meta["id"]
         # Format date for filename
         dt = datetime.fromisoformat(ticket_meta["date"].replace("Z", "+00:00"))

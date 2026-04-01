@@ -777,9 +777,9 @@ async def analytics_page(
 ):
     session = get_session()
     
-    # --- 1. Item Trends (e.g., Müsli-Index) ---
+    # --- 1. Item Trends (General Price-Trend) ---
     # We look for items containing the query
-    # and normalize them if they have a unit
+    # and normalize them if they have a recognized unit (g, ml, kg, etc.)
     item_rows = (
         session.query(
             ReceiptItem.name,
