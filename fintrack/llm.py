@@ -20,6 +20,7 @@ def _build_prompt(
     recipient: str, purpose: str, examples: list[Transaction], amazon_context: Optional[str] = None
 ) -> str:
     lines = []
+    is_amazon = "amazon" in recipient.lower() or "amzn" in recipient.lower()
 
     if examples:
         lines.append("Hier sind ähnliche vergangene Buchungen und ihre Kategorien:\n")
@@ -28,6 +29,14 @@ def _build_prompt(
                 f"Empfänger: {ex.recipient}\nZweck: {ex.raw_purpose or ex.purpose}\n"
                 f"→ Kategorie: {ex.category}\n"
             )
+        lines.append("---\n")
+    elif is_amazon:
+        # Static Golden Examples if no DB examples found
+        lines.append("Beispiele für Amazon-Kategorisierungen:\n")
+        lines.append("Artikel: Staubsaugerbeutel, Filter, Bürsten -> Kategorie: Home & Garden\n")
+        lines.append("Artikel: Zahnbürstenköpfe, Duschgel, Windeln -> Kategorie: Drugstore\n")
+        lines.append("Artikel: USB-Kabel, Powerbank, SD-Karte -> Kategorie: Media & Comms\n")
+        lines.append("Artikel: Schrauben, Dübel, Hammer -> Kategorie: Hardware Store\n")
         lines.append("---\n")
 
     lines.append("Kategorisiere nun diese Buchung:")
@@ -57,7 +66,8 @@ def _fetch_similar(
             ex = (
                 session.query(Transaction)
                 .filter(
-                    Transaction.recipient.ilike(f"%{recipient[:20]}%"),
+                    # Use broad Amazon search for RAG instead of prefix
+                    (Transaction.recipient.ilike("%amazon%")) | (Transaction.recipient.ilike("%amzn%")),
                     Transaction.category == cat,
                     Transaction.status.in_(["manual_correction", "auto_categorized"]),
                 )
@@ -68,21 +78,26 @@ def _fetch_similar(
                 examples.append(ex)
             if len(examples) >= 10:
                 break
-        if len(examples) >= 3:
+        if examples: # Return even if < 3 to provide SOME guidance
             return examples
 
     # Fallback to standard latest logic
-    query = session.query(Transaction).filter(
-        Transaction.category.isnot(None),
-        Transaction.recipient.ilike(f"%{recipient[:20]}%"),
-    )
+    search_term = f"%{recipient[:20]}%"
+    if is_amazon:
+        # Broaden search for Amazon even in fallback
+        query = session.query(Transaction).filter(
+            Transaction.category.isnot(None),
+            (Transaction.recipient.ilike("%amazon%")) | (Transaction.recipient.ilike("%amzn%")),
+            Transaction.category != "Shopping" # ONLY use specific examples
+        )
+    else:
+        query = session.query(Transaction).filter(
+            Transaction.category.isnot(None),
+            Transaction.recipient.ilike(search_term),
+        )
 
     if allowed_categories:
         query = query.filter(Transaction.category.in_(allowed_categories))
-
-    if is_amazon:
-        # ONLY use examples that were categorized more specifically than "Shopping"
-        query = query.filter(Transaction.category != "Shopping")
 
     # Prioritize manual_correction status
     from sqlalchemy import case
@@ -134,26 +149,24 @@ def llm_categorize(
     )
 
     system_prompt = f"""\
-Du bist ein Assistent zur Kategorisierung von persönlichen Finanzen.
-Deine Aufgabe ist es, einer Bankbuchung genau eine Kategorie zuzuweisen.
+Du bist ein Assistent zur Kategorisierung von persönlichen Finanzen. Deine Aufgabe ist es, einer Bankbuchung genau eine Kategorie zuzuweisen.
 
 Verfügbare Kategorien (bitte antworte mit dem ENGLISCHEN Schlagwort links):
 {cat_list_str}
 - Other (Sonstiges)
 
 Regeln:
-- Antworte NUR mit dem Namen der Kategorie (dem englischen Wort), sonst nichts.
-- Keine Erklärungen, keine Satzzeichen, keine Anführungszeichen.
-- Wenn Bestelldetails vorhanden sind (z.B. von Amazon), nutze diese für eine möglichst spezifische Zuordnung.
-- Nutze 'Shopping' (Shopping) NUR dann, wenn absolut keine spezifischere Kategorie passt.
+- Antworte NUR mit dem Namen der Kategorie (dem englischen Wort), sonst nichts. Keine Erklärungen. No punctuation!
 - Bevorzuge spezifische Kategorien gegenüber 'Shopping':
-  - Waschmittel, Hygieneartikel, Windeln, Kosmetik, Parfüm -> 'Drugstore' (Drogerie)
-  - Werkzeug, Schrauben, Glühbirnen, Farben, Dichtstoffe, Kleber -> 'Hardware Store' (Baumarkt)
-  - Haushaltshilfe, Küchengeräte, Handtücher, Möbel, Bodenpflege/Holzseife -> 'Home & Garden' (Haus & Garten)
-  - Lebensmittel, Getränke, Kaffeebohnen, Snacks -> 'Groceries' (Lebensmittel)
-  - Bücher, Apps, IT-Zubehör, Kabel, Software -> 'Media & Comms' (Medien & IT)
-  - Spielzeug, Lernspiele, Experimentierkästen, Geschenke für Kinder -> 'Childcare' (Kinderbetreuung)
+  - Waschmittel, Hygieneartikel, Seife, Windeln, Kosmetik, Parfüm -> 'Drugstore' (Drogerie)
+  - Werkzeug, Schrauben, Glühbirnen, Farben, Kleber, Kabelbinder -> 'Hardware Store' (Baumarkt)
+  - Staubsauger-Zubehör, Haushaltshilfe, Küchengeräte, Möbel, Bodenreiniger -> 'Home & Garden' (Haus & Garten)
+  - Lebensmittel, Getränke, Kaffebohnen, Snacks, Vitamine -> 'Groceries' (Lebensmittel)
+  - Bücher, Apps, IT-Zubehör, Kabel, Computer-Teile, Software -> 'Media & Comms' (Medien & IT)
+  - Spielzeug, Lernspiele, Geschenke für Kinder -> 'Childcare' (Kinderbetreuung)
   - T-Shirts, Schuhe, Sportbekleidung -> 'Clothing' (Kleidung)
+- Wenn Bestelldetails (Amazon) vorhanden sind, nutze diese für eine möglichst spezifische Zuordnung. Übergehe den Brand-Namen 'Amazon' zugunsten des Inhalts.
+- Nutze 'Shopping' NUR dann, wenn absolut keine spezifischere Kategorie passt (z.B. bei Kleinkram ohne Detail).
 - Wenn du unsicher bist oder absolut nichts passt, antworte mit: Other
 """
 

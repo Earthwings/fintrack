@@ -61,7 +61,12 @@
         {% if tx.purpose %}
         <div class="tx-purpose-sm">{{ tx.purpose[:60] }}</div>
         {% endif %}
-        {% if tx.context %}
+        {% if tx.receipt %}
+        <div class="tx-receipt-toggle" onclick="toggleReceipt('{{ tx.id }}', event)">
+          <i data-lucide="file-text" style="width: 14px; height: 14px; vertical-align: middle; margin-right: 4px; color: var(--accent);"></i>
+          <span style="font-size: 11px; color: var(--text-dim);">Beleg anzeigen</span>
+        </div>
+        {% elif tx.context %}
         <div class="tx-context-sm">
           <i data-lucide="shopping-bag" style="width: 12px; height: 12px; vertical-align: middle; margin-right: 2px;"></i>
           {{ tx.context }}
@@ -80,6 +85,42 @@
         <i data-lucide="chevron-right"></i>
       </a>
     </div>
+
+    {% if tx.receipt %}
+    <div id="receipt-{{ tx.id }}" class="receipt-detail-row" style="display: none;">
+      <div class="receipt-header">
+        <span class="retailer-name">{{ tx.receipt.retailer | upper }} Beleg</span>
+        <a href="/receipts/{{ tx.receipt.retailer }}/{{ tx.receipt.source_file }}" target="_blank" class="pdf-link">
+          <i data-lucide="external-link"></i> PDF öffnen
+        </a>
+      </div>
+      <table class="receipt-items-table">
+        <thead>
+          <tr>
+            <th>Menge</th>
+            <th>Artikel</th>
+            <th style="text-align: right;">Preis</th>
+            <th style="text-align: right;">Summe</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in tx.receipt.items %}
+          <tr>
+            <td>{{ "%.0f"|format(item.quantity) if item.quantity % 1 == 0 else "%.2f"|format(item.quantity) }}</td>
+            <td>
+              {{ item.name }}
+              {% if item.normalized_price %}
+              <div class="item-norm-price">{{ "%.2f"|format(item.normalized_price) }} € / 100{{ item.unit or 'g' }}</div>
+              {% endif %}
+            </td>
+            <td style="text-align: right;">{{ "%.2f"|format(item.unit_price) }} €</td>
+            <td style="text-align: right;">{{ "%.2f"|format(item.total_price) }} €</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
     {% else %}
     <p class="empty">Keine Buchungen gefunden.</p>
     {% endfor %}
@@ -122,7 +163,83 @@ function clearSelection() {
   checkboxes.forEach(cb => cb.checked = false);
   updateSelection();
 }
+
+function toggleReceipt(txId, event) {
+    if (event) event.stopPropagation();
+    const el = document.getElementById('receipt-' + txId);
+    if (el) {
+        el.style.display = el.style.display === 'none' ? 'block' : 'none';
+        lucide.createIcons();
+    }
+}
 </script>
+
+<style>
+.tx-receipt-toggle {
+    margin-top: 4px;
+    cursor: pointer;
+    display: inline-block;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: rgba(var(--accent-rgb), 0.05);
+}
+.tx-receipt-toggle:hover {
+    background: rgba(var(--accent-rgb), 0.1);
+}
+.receipt-detail-row {
+    margin: 0 16px 16px 64px;
+    padding: 16px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-top: none;
+    border-radius: 0 0 8px 8px;
+    box-shadow: inset 0 2px 4px rgba(0,0,0,0.05);
+}
+.receipt-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+}
+.retailer-name {
+    font-weight: 600;
+    font-size: 0.9em;
+    color: var(--accent);
+}
+.pdf-link {
+    font-size: 0.8em;
+    color: var(--text-dim);
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+.pdf-link:hover {
+    color: var(--text);
+}
+.receipt-items-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85em;
+}
+.receipt-items-table th {
+    text-align: left;
+    color: var(--text-dim);
+    font-weight: 500;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+}
+.receipt-items-table td {
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(var(--border-rgb), 0.5);
+    vertical-align: top;
+}
+.item-norm-price {
+    font-size: 0.8em;
+    color: var(--text-dim);
+    margin-top: 2px;
+}
+</style>
 
 {% if total > page_size %}
 <div class="pagination">

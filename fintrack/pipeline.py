@@ -130,6 +130,46 @@ def run_import(
         )
         session.add(tx)
         session.flush()
+
+        # Phase 1.5: Receipt Matching (Auto-associate receipts with the new transaction)
+        from fintrack.receipts.processor import match_receipt_to_tx
+        from fintrack.models import Receipt, ReceiptItem
+        
+        # Look for receipts in 'data/receipts' relative to the project root
+        # We assume 'data/receipts' exists if syncing is enabled
+        receipts_path = Path("data/receipts")
+        if receipts_path.exists():
+            parsed = match_receipt_to_tx(receipts_path, tx.date, float(tx.amount), tx.recipient, tx.purpose)
+            if parsed:
+                receipt = Receipt(
+                    transaction_id=tx.id,
+                    date=parsed.date,
+                    total_amount=parsed.total_amount,
+                    retailer=parsed.retailer,
+                    source_file=parsed.source_file,
+                    payment_method=parsed.payment_method
+                )
+                session.add(receipt)
+                session.flush()
+
+                item_names = []
+                for pi in parsed.items:
+                    item = ReceiptItem(
+                        receipt_id=receipt.id,
+                        name=pi.name,
+                        quantity=pi.quantity,
+                        unit_price=pi.unit_price,
+                        total_price=pi.total_price,
+                        unit=pi.unit,
+                        normalized_price=pi.normalized_price
+                    )
+                    session.add(item)
+                    item_names.append(pi.name)
+                
+                # Enrich context for search
+                if item_names:
+                    tx.context = ", ".join(item_names)
+
         new_txs.append(tx)
         result.imported += 1
 

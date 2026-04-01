@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import re
 from collections import defaultdict
 from datetime import date
 from pathlib import Path
@@ -20,7 +22,7 @@ from sqlalchemy import and_, extract, func, or_
 from fintrack.categories import CATEGORIES, SUB_LABELS
 from fintrack.db import get_session, init_db
 from fintrack.i18n import TRANSLATIONS, get_color, get_icon, translate
-from fintrack.models import Transaction, Statement
+from fintrack.models import Transaction, Statement, Receipt, ReceiptItem
 from fintrack.parser import load_accounts, format_account_name
 from fintrack.pipeline import run_import
 from fintrack.rules import load_rules
@@ -42,6 +44,7 @@ SORTED_CATEGORIES = sorted([c for c in CATEGORIES if c != "Other"], key=translat
 
 app = FastAPI(title="FinTrack")
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
+app.mount("/receipts", StaticFiles(directory=str(Path("data/receipts"))), name="receipts")
 
 # ------------------------------------------------------------------
 # Helpers
@@ -245,8 +248,10 @@ async def transactions_page(
         query = query.filter(Transaction.trip_tag == trip_tag)
 
     total = query.count()
+    from sqlalchemy.orm import joinedload
     txs = (
-        query.order_by(Transaction.date.desc())
+        query.options(joinedload(Transaction.receipt).joinedload(Receipt.items))
+        .order_by(Transaction.date.desc())
         .offset((page - 1) * PAGE_SIZE)
         .limit(PAGE_SIZE)
         .all()
@@ -764,6 +769,120 @@ async def do_import(request: Request, file: UploadFile):
             "review_count": result.needs_review + result.anomalies,
         },
     )
+@app.get("/analytics", response_class=HTMLResponse)
+async def analytics_page(
+    request: Request,
+    item_query: str = "Bircher Müsli",
+    child_metric: str = "Windeln",
+):
+    session = get_session()
+    
+    # --- 1. Item Trends (e.g., Müsli-Index) ---
+    # We look for items containing the query
+    # and normalize them if they have a unit
+    item_rows = (
+        session.query(
+            ReceiptItem.name,
+            ReceiptItem.unit_price,
+            ReceiptItem.normalized_price,
+            ReceiptItem.unit,
+            Receipt.date,
+            Receipt.source_file
+        )
+        .join(Receipt, ReceiptItem.receipt_id == Receipt.id)
+        .filter(ReceiptItem.name.ilike(f"%{item_query}%"))
+        .order_by(Receipt.date.asc())
+        .all()
+    )
+    
+    # Group by name to show different versions (Adult vs Child Müsli)
+    from collections import defaultdict
+    trends_data = defaultdict(list)
+    for row in item_rows:
+        # Determine a "group name" (e.g., "Bircher Müsli 500g")
+        group = row.name
+        trends_data[group].append({
+            "date": row.date.isoformat(),
+            "price": float(row.unit_price),
+            "norm_price": float(row.normalized_price) if row.normalized_price else None,
+            "unit": row.unit
+        })
+
+    # --- 2. Child Stats ---
+    # Birthdates
+    BIRTHTAGS = {
+        "Mattis": date(2021, 1, 4),
+        "Lucas": date(2023, 6, 22)
+    }
+    
+    kids_data = {}
+    for kid, bday in BIRTHTAGS.items():
+        # Find relevant items (Windeln, Gläschen, etc.)
+        # We attribute items to a kid based on purchase date and birthdate
+        # Heuristic: Items bought after bday and before the next kid's "prime diaper time"
+        # Since they overlap, we'll just show items that match keywords and are in a sensible age range (0-48 months)
+        
+        kid_items = (
+            session.query(ReceiptItem.name, ReceiptItem.unit_price, Receipt.date)
+            .join(Receipt, ReceiptItem.receipt_id == Receipt.id)
+            .filter(ReceiptItem.name.ilike(f"%{child_metric}%"))
+            .order_by(Receipt.date.asc())
+            .all()
+        )
+        
+        points = []
+        for row in kid_items:
+            # Calculate age in months
+            age_days = (row.date - bday).days
+            age_months = age_days / 30.44
+            
+            if 0 <= age_months <= 48:
+                # Try to extract "Size" for Windeln
+                val = None
+                if child_metric.lower() == "windeln":
+                    # Match size including optional + sign
+                    size_match = re.search(r"Gr\.?\s*(\d)(\+)?", row.name)
+                    if size_match:
+                        val = float(size_match.group(1))
+                        if size_match.group(2) == "+":
+                            val += 0.5
+                            
+                        # Pragmatic heuristics for diapers
+                        if kid == "Lucas" and age_months < 12 and val >= 5:
+                            continue # Infants don't wear size 5-6 (threshold 12m)
+                        if kid == "Lucas" and age_months < 6 and val >= 4:
+                            continue # Infants don't wear size 4
+                        if kid == "Mattis" and age_months > 30 and val <= 3:
+                            continue # Toddlers don't wear size 1-3
+                        if kid == "Mattis" and age_months >= 36:
+                            continue # Mattis stopped wearing diapers at 36 months
+                
+                if val is not None or "Müsli" in child_metric: # Fallback count or price
+                    points.append({
+                        "age": round(age_months, 1),
+                        "value": val if val is not None else float(row.unit_price),
+                        "name": row.name,
+                        "date": row.date.isoformat()
+                    })
+        kids_data[kid] = points
+
+    review_count = _review_count(session)
+    session.close()
+
+    import json
+    return templates.TemplateResponse(
+        request=request,
+        name="analytics.html",
+        context={
+            "request": request,
+            "trends_json": json.dumps(dict(trends_data)),
+            "kids_json": json.dumps(kids_data),
+            "item_query": item_query,
+            "child_metric": child_metric,
+            "review_count": review_count,
+        }
+    )
+
 @app.get("/accounts", response_class=HTMLResponse)
 async def accounts_overview(request: Request):
     session = get_session()

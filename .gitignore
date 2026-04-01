@@ -35,3 +35,6 @@ data/
 .agent/
 _agents/
 _agent/
+
+# Authentication tokens/sessions
+.auth/

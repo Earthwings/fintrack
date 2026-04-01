@@ -1,0 +1,206 @@
+{% extends "base.html" %}
+{% block title %}Analytics – FinTrack{% endblock %}
+{% block content %}
+
+<div class="page-header">
+    <h1>📊 Analytics</h1>
+    <p class="subtitle">Spielerische Auswertung deiner Einkaufsdaten</p>
+</div>
+
+<div class="analytics-grid">
+    <!-- Row 1: Item Trends / Müsli-Index -->
+    <section class="card analytics-card">
+        <div class="card-header-flex">
+            <h2>Müsli-Index & Preis-Trends</h2>
+            <form method="get" class="inline-filter">
+                <input type="text" name="item_query" value="{{ item_query }}" placeholder="Produkt suchen..." class="input-text-sm">
+                <button type="submit" class="btn btn-primary btn-sm">Aktualisieren</button>
+            </form>
+        </div>
+        <p class="card-subtitle">Preisentwicklung für "{{ item_query }}" über die Zeit</p>
+        
+        <div class="chart-container">
+            <canvas id="itemTrendChart"></canvas>
+            <div id="itemTrendEmpty" class="empty-msg" style="display: none;">Keine Daten für diesen Suchbegriff gefunden.</div>
+        </div>
+    </section>
+
+    <!-- Row 2: Kids Comparison -->
+    <section class="card analytics-card">
+        <div class="card-header-flex">
+            <h2>Kinder-Vergleich</h2>
+            <form method="get" class="inline-filter">
+                <select name="child_metric" onchange="this.form.submit()" class="select-cat-sm">
+                    <option value="Windeln" {% if child_metric == 'Windeln' %}selected{% endif %}>Windel-Größe</option>
+                    <option value="Gläschen" {% if child_metric == 'Gläschen' %}selected{% endif %}>Babynahrung (Preis)</option>
+                    <option value="Bircher" {% if child_metric == 'Bircher' %}selected{% endif %}>Müsli (Preis)</option>
+                </select>
+            </form>
+        </div>
+        <p class="card-subtitle">{{ child_metric }}-Nutzung nach Alter in Monaten (Mattis vs. Lucas)</p>
+        
+        <div class="chart-container">
+            <canvas id="kidsChart"></canvas>
+            <div id="kidsEmpty" class="empty-msg" style="display: none;">Keine Daten für diesen Zeitraum/Kind gefunden.</div>
+        </div>
+    </section>
+</div>
+
+<!-- Chart.js & Luxon & Adapter -->
+<script src="https://cdn.jsdelivr.net/npm/luxon@3.4.4/build/global/luxon.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-luxon@1.3.1"></script>
+<script>
+    // --- 1. Item Trends Chart ---
+    const trendsData = {{ trends_json | safe }};
+    const itemQuery = "{{ item_query }}";
+    
+    const trendCtx = document.getElementById('itemTrendChart').getContext('2d');
+    const datasets = [];
+    
+    // Choose colors for different items
+    const colors = ['#6c63ff', '#ff6b6b', '#4ecdc4', '#ffe66d', '#1a535c'];
+    let colorIdx = 0;
+    
+    for (const [group, points] of Object.entries(trendsData)) {
+        if (points.length < 1) continue; 
+        
+        datasets.push({
+            label: group,
+            data: points.map(p => ({ x: p.date, y: p.norm_price || p.price })),
+            borderColor: colors[colorIdx % colors.length],
+            backgroundColor: colors[colorIdx % colors.length] + '33',
+            tension: 0.3,
+            pointRadius: 4,
+            pointHitRadius: 10
+        });
+        colorIdx++;
+    }
+
+    if (datasets.length === 0) {
+        document.getElementById('itemTrendEmpty').style.display = 'block';
+        document.getElementById('itemTrendChart').style.display = 'none';
+    }
+
+    new Chart(trendCtx, {
+        type: 'line',
+        data: { datasets: datasets },
+        options: {
+            scales: {
+                x: { type: 'time', time: { unit: 'month' }, title: { display: true, text: 'Datum' } },
+                y: { title: { display: true, text: 'Preis (€)' } }
+            },
+            plugins: {
+                tooltip: {
+                    callbacks: {
+                        label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y.toFixed(2)} €`
+                    }
+                }
+            }
+        }
+    });
+
+    // --- 2. Kids Comparison Chart ---
+    const kidsData = {{ kids_json | safe }};
+    const childMetric = "{{ child_metric }}";
+    const kidsCtx = document.getElementById('kidsChart').getContext('2d');
+    
+    const kidsDatasets = [];
+    const kidColors = { "Mattis": "#4dabf7", "Lucas": "#ff922b" };
+    
+    for (const [kid, points] of Object.entries(kidsData)) {
+        if (points.length === 0) continue;
+        // Sort points by age
+        points.sort((a, b) => a.age - b.age);
+        
+        kidsDatasets.push({
+            label: kid,
+            data: points.map(p => ({ x: p.age, y: p.value })),
+            borderColor: kidColors[kid] || '#ced4da',
+            backgroundColor: (kidColors[kid] || '#ced4da') + '44',
+            showLine: true,
+            tension: 0.1,
+            pointRadius: 6,
+            pointHoverRadius: 9
+        });
+    }
+
+    if (kidsDatasets.length === 0) {
+        document.getElementById('kidsEmpty').style.display = 'block';
+        document.getElementById('kidsChart').style.display = 'none';
+    }
+
+    new Chart(kidsCtx, {
+        type: 'scatter',
+        data: { datasets: kidsDatasets },
+        options: {
+            scales: {
+                x: { 
+                    title: { display: true, text: 'Alter in Monaten' },
+                    min: 0,
+                    max: 48
+                },
+                y: { 
+                    title: { display: true, text: childMetric === 'Windeln' ? 'Größe' : 'Preis (€)' },
+                    ticks: {
+                        stepSize: childMetric === 'Windeln' ? 1 : undefined
+                    }
+                }
+            },
+            plugins: {
+                tooltip: {
+                    callbacks: {
+                        label: (ctx) => {
+                            const p = kidsData[ctx.dataset.label][ctx.dataIndex];
+                            return `${ctx.dataset.label} (${p.age}m): ${p.name}`;
+                        }
+                    }
+                }
+            }
+        }
+    });
+
+</script>
+
+<style>
+.analytics-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 2rem;
+}
+.analytics-card {
+    padding: 1.5rem;
+}
+.card-header-flex {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.5rem;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+.inline-filter {
+    display: flex;
+    gap: 0.5rem;
+}
+.chart-container {
+    height: 400px;
+    margin-top: 1rem;
+}
+.card-subtitle {
+    color: var(--text-dim);
+    font-size: 0.9rem;
+    margin-bottom: 1.5rem;
+}
+.empty-msg {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--text-dim);
+    font-style: italic;
+    background: rgba(var(--accent-rgb), 0.05);
+    border-radius: 8px;
+    margin: 20px 0;
+}
+</style>
+
+{% endblock %}

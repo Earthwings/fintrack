@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Optional
 
@@ -15,8 +16,11 @@ from fintrack.db import get_session, init_db
 from fintrack.models import Transaction
 from fintrack.pipeline import run_import
 from fintrack.rules import apply_rules, load_rules
+from sqlalchemy import func, or_
 
 app = typer.Typer(help="FinTrack – local AI finance tracker")
+receipts_app = typer.Typer(help="Manage digital receipts (dm, Lidl)")
+app.add_typer(receipts_app, name="receipts")
 console = Console()
 
 logging.basicConfig(level=logging.WARNING)
@@ -192,9 +196,7 @@ def report(
     month: Optional[str] = typer.Option(None, help="Month as YYYY-MM (default: current)"),
     config: str = typer.Option("config.yaml", help="Config file path"),
 ) -> None:
-    """Print a spending summary by category for a given month."""
-    from datetime import date as _date
-
+    """Print a summary of income and expenses for a given month."""
     _setup(config)
     session = get_session()
 
@@ -387,6 +389,115 @@ def reprocess_amazon(
         session.commit()
 
     console.print(f"[green]✓[/green] {updated} Amazon-Buchungen neu kategorisiert.")
+
+
+@receipts_app.command(name="sync")
+def sync_receipts(
+    path: Path = typer.Option("data/receipts/dm", help="Path to dm receipts"),
+    config: str = typer.Option("config.yaml", help="Config file path"),
+) -> None:
+    """Sync all PDF receipts from the filesystem to the database."""
+    _setup(config)
+    session = get_session()
+
+    from fintrack.receipts.processor import parse_dm_receipt
+    from fintrack.models import Receipt, ReceiptItem, Transaction
+
+    files = list(path.glob("*.pdf"))
+    if not files:
+        console.print(f"[yellow]Keine PDFs in {path} gefunden.[/yellow]")
+        return
+
+    console.print(f"[cyan]Verarbeite {len(files)} Belege...[/cyan]")
+    
+    new_receipts = 0
+    matched_txs = 0
+
+    for f in files:
+        # Check if already in DB
+        existing = session.query(Receipt).filter_by(source_file=f.name).first()
+        if existing:
+            continue
+
+        parsed = parse_dm_receipt(f)
+        if not parsed:
+            continue
+
+        # Try to find matching transaction
+        # dm value dates can be up to 4-5 days after the purchase date.
+        # We search in a window of [receipt_date, receipt_date + 7 days]
+        
+        d_start = parsed.date
+        d_end = d_start + timedelta(days=7)
+        
+        # Search for dm transactions
+        # Increased robustness for recipient names
+        potential_txs = session.query(Transaction).filter(
+            Transaction.date.between(d_start, d_end),
+            func.abs(Transaction.amount) == abs(parsed.total_amount),
+            or_(
+                Transaction.recipient.ilike("%dm-%"),
+                Transaction.recipient.ilike("%dm %"),
+                Transaction.recipient.ilike("%drogerie%"),
+                Transaction.purpose.ilike("%dm-%"),
+                Transaction.purpose.ilike("%dm %")
+            )
+        ).all()
+
+        tx = None
+        if len(potential_txs) == 1:
+            tx = potential_txs[0]
+        elif len(potential_txs) > 1:
+            # Tie-breaker: look for exact date match in purpose string (e.g. "09.02")
+            day_str = parsed.date.strftime("%d.%m")
+            for p_tx in potential_txs:
+                if day_str in (p_tx.purpose or ""):
+                    tx = p_tx
+                    break
+            if not tx:
+                tx = potential_txs[0] # Fallback to first if no tie-breaker
+
+        if tx:
+            matched_txs += 1
+            receipt = Receipt(
+                transaction_id=tx.id,
+                date=parsed.date,
+                total_amount=parsed.total_amount,
+                retailer=parsed.retailer,
+                source_file=parsed.source_file,
+                payment_method=parsed.payment_method
+            )
+            session.add(receipt)
+            session.flush()
+
+            # Add items
+            item_names = []
+            for pi in parsed.items:
+                item = ReceiptItem(
+                    receipt_id=receipt.id,
+                    name=pi.name,
+                    quantity=pi.quantity,
+                    unit_price=pi.unit_price,
+                    total_price=pi.total_price,
+                    unit=pi.unit,
+                    normalized_price=pi.normalized_price
+                )
+                session.add(item)
+                item_names.append(pi.name)
+            
+            # Update transaction context for search
+            if item_names:
+                new_ctx = ", ".join(item_names)
+                if tx.context:
+                    if new_ctx not in tx.context:
+                        tx.context = f"{tx.context} | {new_ctx}"
+                else:
+                    tx.context = new_ctx
+            
+            new_receipts += 1
+
+    session.commit()
+    console.print(f"[green]✓[/green] {new_receipts} neue Belege verarbeitet ({matched_txs} verknüpft).")
 
 
 if __name__ == "__main__":
