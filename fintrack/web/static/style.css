@@ -270,6 +270,12 @@ nav { display: flex; gap: 0.25rem; flex-wrap: wrap; }
 .import-result .highlight { color: var(--yellow); }
 .import-result .warning { color: var(--red); }
 .import-form { display: flex; flex-direction: column; gap: 0.5rem; }
+.import-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem; }
+@media (max-width: 480px) { .import-grid { grid-template-columns: 1fr; } }
+.import-result.success { border-color: var(--green); background: rgba(52, 211, 153, 0.05); }
+.import-result.error { border-color: var(--red); background: rgba(248, 113, 113, 0.05); }
+.upload-receipt { border-color: var(--accent); background: rgba(108, 99, 255, 0.02); }
+.card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 0.75rem; color: var(--text-muted); }
 
 /* ── Tooltips ── */
 .tooltip { position: relative; cursor: help; }

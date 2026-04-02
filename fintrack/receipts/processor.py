@@ -169,6 +169,98 @@ def _create_item(name: str, qty: float, unit_price: float, total_price: float) -
         normalized_price=norm_price
     )
 
+def parse_edeka_receipt(filepath: str | Path) -> Optional[ParsedReceipt]:
+    """Parse an Edeka or Cap PDF receipt."""
+    filepath = Path(filepath)
+    try:
+        text = subprocess.check_output(["pdftotext", "-layout", str(filepath), "-"], encoding="utf-8")
+    except Exception as e:
+        logger.error(f"Failed to run pdftotext on {filepath}: {e}")
+        return None
+
+    lines = text.splitlines()
+    
+    receipt_date = None
+    total_amount = 0.0
+    payment_method = None
+    items = []
+    retailer = "Edeka"
+    if "CAP Markt" in text:
+        retailer = "Cap"
+
+    # 1. Extract Date (format: DD.MM.YY HH:MM)
+    date_match = re.search(r"(\d{2}\.\d{2}\.\d{2})\s+(\d{2}:\d{2})", text)
+    if date_match:
+        try:
+            # Year is 2-digit, assume 20xx
+            receipt_date = datetime.strptime(date_match.group(1), "%d.%m.%y").date()
+        except:
+            pass
+    
+    if not receipt_date:
+        # Fallback from filename
+        fn_match = re.search(r"(\d{4}-\d{2}-\d{2})", filepath.name)
+        if fn_match:
+            receipt_date = datetime.strptime(fn_match.group(1), "%Y-%m-%d").date()
+
+    # 2. Extract Total (format: SUMME € 16,71)
+    # Note: sum can be on the same line or next line depending on PDF version, but -layout helps
+    sum_match = re.search(r"SUMME\s+€?\s+(\d+,\d{2})", text)
+    if sum_match:
+        total_amount = float(sum_match.group(1).replace(",", "."))
+
+    # 3. Payment Method
+    if "Visa" in text or "VISA" in text:
+        payment_method = "Visa"
+    elif "Girocard" in text or "EC-Karte" in text:
+        payment_method = "Girocard"
+
+    # 4. Extract Items
+    start_found = False
+    for i, line in enumerate(lines):
+        clean_line = line.strip()
+        if not clean_line: continue
+        
+        # Header detection: line containing just "EUR" or "EUR" at the end of a header
+        if "EUR" in clean_line and not start_found:
+            # Usually the header is something like "          EUR"
+            if len(clean_line) < 10 or clean_line.endswith("EUR"):
+                start_found = True
+                continue
+        
+        if start_found and ("SUMME" in clean_line or "Posten:" in clean_line):
+            break
+            
+        if start_found:
+            # Item pattern: Name... Price [VAT]
+            # e.g. "C&W DINKELBROET.                3,49 A"
+            m = re.search(r"^(.+?)\s+(\d+,\d{2})\s+([A-B]\*?)$", clean_line)
+            if m:
+                name = m.group(1).strip()
+                t_price = float(m.group(2).replace(",", "."))
+                
+                # Check next line for weight info
+                qty = 1.0
+                u_price = t_price
+                if i + 1 < len(lines):
+                    next_line = lines[i+1].strip()
+                    # e.g. "0,364 kg x    1,99 €/kg"
+                    mw = re.search(r"(\d+,\d{3})\s+(kg|g|ml|l|St)\s+x\s+(\d+,\d{2})\s+€/(kg|g|ml|l|St)", next_line)
+                    if mw:
+                        qty = float(mw.group(1).replace(",", "."))
+                        u_price = float(mw.group(3).replace(",", "."))
+                
+                items.append(_create_item(name, qty, u_price, t_price))
+    
+    return ParsedReceipt(
+        date=receipt_date or date.today(),
+        total_amount=total_amount,
+        retailer=retailer,
+        items=items,
+        payment_method=payment_method,
+        source_file=filepath.name
+    )
+
 def parse_lidl_json(filepath: str | Path) -> Optional[ParsedReceipt]:
     """Parse a Lidl Plus JSON ticket."""
     import json
@@ -234,35 +326,55 @@ def parse_lidl_json(filepath: str | Path) -> Optional[ParsedReceipt]:
 
 def match_receipt_to_tx(receipts_dir: Path, tx_date: date, tx_amount: float, recipient: str, purpose: str) -> Optional[ParsedReceipt]:
     """
-    Find a matching receipt PDF in the receipts directory for a given transaction.
+    Find a matching receipt in the receipts directory for a given transaction.
     """
     from datetime import timedelta
     
-    # Only for dm-related transactions (Lidl will follow later)
     recipient_lower = recipient.lower()
     purpose_lower = (purpose or "").lower()
-    if not any(k in recipient_lower or k in purpose_lower for k in ["dm-", "dm ", "drogerie"]):
+    
+    # 1. Determine retailer from transaction
+    retailer_folder = None
+    parse_func = None
+    
+    if any(k in recipient_lower or k in purpose_lower for k in ["dm-", "dm ", "drogerie"]):
+        retailer_folder = "dm"
+        parse_func = parse_dm_receipt
+    elif any(k in recipient_lower or k in purpose_lower for k in ["lidl"]):
+        retailer_folder = "lidl"
+        # Lidl uses JSON files for detail parsing
+        # but match_receipt_to_tx currently handles predominantly PDFs/parsed data
+    elif any(k in recipient_lower or k in purpose_lower for k in ["edeka", "cap ", "cap-", "malmsheim"]):
+        retailer_folder = "edeka"
+        parse_func = parse_edeka_receipt
+
+    if not retailer_folder:
         return None
         
-    # Search window: [tx_date - 7 days, tx_date] since tx_date is the booking date (later than purchase)
+    # Search window: [tx_date - 7 days, tx_date] since tx_date is the booking date
     d_end = tx_date
     d_start = tx_date - timedelta(days=7)
     
-    # Load all candidates from the directory
-    # Optimized: only check files from the same year/month as tx_date ± buffer
-    dm_dir = receipts_dir / "dm"
-    if not dm_dir.exists():
+    search_dir = receipts_dir / retailer_folder
+    if not search_dir.exists():
         return None
         
-    for pdf in dm_dir.glob("*.pdf"):
+    # Pattern to look for
+    pattern = "*.pdf"
+    if retailer_folder == "lidl":
+        pattern = "*.json"
+        from fintrack.receipts.processor import parse_lidl_json
+        parse_func = parse_lidl_json
+
+    for f in search_dir.glob(pattern):
         # Quick check for date in filename (format: YYYY-MM-DD_...)
-        fn_match = re.search(r"(\d{4}-\d{2}-\d{2})", pdf.name)
+        fn_match = re.search(r"(\d{4}-\d{2}-\d{2})", f.name)
         if fn_match:
             r_date = datetime.strptime(fn_match.group(1), "%Y-%m-%d").date()
             if not (d_start <= r_date <= d_end):
                 continue
         
-        parsed = parse_dm_receipt(pdf)
+        parsed = parse_func(f)
         if not parsed: continue
         
         if abs(parsed.total_amount - abs(tx_amount)) < 0.01:

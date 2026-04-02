@@ -25,17 +25,41 @@
 </div>
 {% endif %}
 
-<section class="card">
-  <form method="post" enctype="multipart/form-data" class="import-form">
-    <div class="upload-area" id="upload-area">
-      <p>📂 ING-Kontoauszug (CSV) hier ablegen</p>
-      <p class="upload-hint">oder klicken zum Auswählen</p>
-      <input type="file" name="file" id="file-input" accept=".csv" required>
-    </div>
-    <div id="file-name" class="file-name-display"></div>
-    <button type="submit" class="btn btn-primary btn-full">Importieren</button>
-  </form>
-</section>
+{% if success %}
+<div class="import-result success">
+  <p>✅ {{ success }}</p>
+</div>
+{% endif %}
+
+{% if error %}
+<div class="import-result error">
+  <p>❌ {{ error }}</p>
+</div>
+{% endif %}
+
+<div class="import-grid">
+  <section class="card">
+    <h3>Kontoauszug (CSV)</h3>
+    <form action="/import" method="post" enctype="multipart/form-data" class="import-form">
+      <div class="upload-area" onclick="document.getElementById('file-csv').click()">
+        <p>📂 CSV hier ablegen</p>
+        <p class="upload-hint">oder klicken zum Auswählen</p>
+        <input type="file" name="file" id="file-csv" accept=".csv" required style="display:none" onchange="this.form.submit()">
+      </div>
+    </form>
+  </section>
+
+  <section class="card">
+    <h3>Kassenbon (PDF/JSON)</h3>
+    <form action="/import/receipt" method="post" enctype="multipart/form-data" class="import-form">
+      <div class="upload-area upload-receipt" onclick="document.getElementById('file-receipt').click()">
+        <p>🧾 Beleg hier ablegen</p>
+        <p class="upload-hint">oder klicken (PDF/JSON)</p>
+        <input type="file" name="file" id="file-receipt" accept=".pdf,.json" required style="display:none" onchange="this.form.submit()">
+      </div>
+    </form>
+  </section>
+</div>
 
 <script>
 const area = document.getElementById('upload-area');

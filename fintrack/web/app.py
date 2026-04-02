@@ -742,23 +742,6 @@ async def import_page(request: Request):
     )
 
 
-@app.post("/import")
-async def do_import(request: Request, file: UploadFile):
-    import tempfile
-
-    rules = load_rules("rules.yaml")
-    with tempfile.NamedTemporaryFile(suffix=".csv", delete=False) as tmp:
-        content = await file.read()
-        tmp.write(content)
-        tmp_path = Path(tmp.name)
-
-    session = get_session()
-    try:
-        result = run_import(tmp_path, session, rules)
-    finally:
-        tmp_path.unlink(missing_ok=True)
-        session.close()
-
     return templates.TemplateResponse(
         request=request,
         name="import.html",
@@ -769,6 +752,168 @@ async def do_import(request: Request, file: UploadFile):
             "review_count": result.needs_review + result.anomalies,
         },
     )
+
+
+@app.post("/import/receipt")
+async def do_import_receipt(request: Request, file: UploadFile):
+    """Handle individual receipt upload."""
+    content = await file.read()
+    filename = file.filename
+    ext = Path(filename).suffix.lower()
+
+    if ext not in [".pdf", ".json"]:
+        return RedirectResponse(url="/import?error=Invalid+file+type", status_code=303)
+
+    # 1. Temporary save to parse and determine retailer
+    import tempfile
+    with tempfile.NamedTemporaryFile(suffix=ext, delete=False) as tmp:
+        tmp.write(content)
+        tmp_path = Path(tmp.name)
+
+    session = get_session()
+    try:
+        from fintrack.receipts.processor import (
+            parse_dm_receipt,
+            parse_edeka_receipt,
+            parse_lidl_json,
+        )
+
+        parsed = None
+        retailer_folder = "unknown"
+
+        # Try parsers to identify retailer
+        # This is a bit brute-force, but reliable for these types
+        if ext == ".pdf":
+            # Edeka/Cap check
+            parsed = parse_edeka_receipt(tmp_path)
+            if parsed and parsed.retailer in ["Edeka", "Cap"]:
+                retailer_folder = "edeka"
+            else:
+                # Try dm
+                parsed = parse_dm_receipt(tmp_path)
+                if parsed and parsed.retailer == "dm":
+                    retailer_folder = "dm"
+        elif ext == ".json":
+            parsed = parse_lidl_json(tmp_path)
+            if parsed:
+                retailer_folder = "lidl"
+
+        if not parsed:
+            return templates.TemplateResponse(
+                request=request,
+                name="import.html",
+                context={
+                    "request": request,
+                    "error": f"Beleg konnte nicht erkannt werden: {filename}",
+                },
+            )
+
+        # 2. Save to final destination
+        dest_dir = Path("data/receipts") / retailer_folder
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        
+        # Use a standardized filename if possible, otherwise use original
+        # format: YYYY-MM-DD_retailer_original.ext
+        safe_date = parsed.date.strftime("%Y-%m-%d")
+        final_filename = f"{safe_date}_{parsed.retailer.lower()}_{filename}"
+        final_path = dest_dir / final_filename
+        
+        with open(final_path, "wb") as f:
+            f.write(content)
+
+        # 3. Match with transaction
+        from fintrack.models import Receipt, ReceiptItem
+        
+        # Check if transaction already linked
+        existing_receipt = session.query(Receipt).filter_by(source_file=final_filename).first()
+        if existing_receipt:
+             return templates.TemplateResponse(
+                request=request,
+                name="import.html",
+                context={
+                    "request": request,
+                    "success": f"Beleg bereits importiert: {final_filename}",
+                },
+            )
+
+        # Try to match existing transaction
+        from sqlalchemy import and_
+        # Transaction date window: [parsed_date, parsed_date + 7 days] 
+        # since bank date is usually later
+        from datetime import timedelta
+        d_start = parsed.date
+        d_end = parsed.date + timedelta(days=7)
+        
+        # Retailer keywords for matching
+        keywords = [parsed.retailer.lower()]
+        if parsed.retailer == "Cap":
+             keywords.append("malmsheim")
+        
+        tx_query = session.query(Transaction).filter(
+            Transaction.date >= d_start,
+            Transaction.date <= d_end,
+            abs(Transaction.amount) == abs(parsed.total_amount)
+        )
+        
+        tx_match = None
+        candidates = tx_query.all()
+        for cand in candidates:
+            if any(k in cand.recipient.lower() or k in (cand.purpose or "").lower() for k in keywords):
+                # Check if already has a receipt
+                if not cand.receipt:
+                    tx_match = cand
+                    break
+        
+        if tx_match:
+            receipt_record = Receipt(
+                transaction_id=tx_match.id,
+                date=parsed.date,
+                total_amount=parsed.total_amount,
+                retailer=parsed.retailer,
+                source_file=final_filename,
+                payment_method=parsed.payment_method
+            )
+            session.add(receipt_record)
+            session.flush()
+            
+            item_names = []
+            for pi in parsed.items:
+                item = ReceiptItem(
+                    receipt_id=receipt_record.id,
+                    name=pi.name,
+                    quantity=pi.quantity,
+                    unit_price=pi.unit_price,
+                    total_price=pi.total_price,
+                    unit=pi.unit,
+                    normalized_price=pi.normalized_price
+                )
+                session.add(item)
+                item_names.append(pi.name)
+            
+            if item_names:
+                tx_match.context = ", ".join(item_names)
+            
+            session.commit()
+            msg = f"Beleg importiert und Buchung vom {tx_match.date} zugeordnet."
+        else:
+            session.commit()
+            msg = f"Beleg importiert ({retailer_folder}). Keine passende Buchung gefunden (wird später bei CSV-Import zugeordnet)."
+
+        return templates.TemplateResponse(
+            request=request,
+            name="import.html",
+            context={
+                "request": request,
+                "success": msg,
+                "filename": filename,
+            },
+        )
+
+    finally:
+        tmp_path.unlink(missing_ok=True)
+        session.close()
+
+
 @app.get("/analytics", response_class=HTMLResponse)
 async def analytics_page(
     request: Request,
