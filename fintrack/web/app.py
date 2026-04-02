@@ -776,6 +776,7 @@ async def do_import_receipt(request: Request, file: UploadFile):
             parse_dm_receipt,
             parse_edeka_receipt,
             parse_lidl_json,
+            parse_ikea_receipt,
         )
 
         parsed = None
@@ -793,6 +794,11 @@ async def do_import_receipt(request: Request, file: UploadFile):
                 parsed = parse_dm_receipt(tmp_path)
                 if parsed and parsed.retailer == "dm":
                     retailer_folder = "dm"
+                else:
+                    # Try IKEA
+                    parsed = parse_ikea_receipt(tmp_path)
+                    if parsed and parsed.retailer == "IKEA":
+                        retailer_folder = "ikea"
         elif ext == ".json":
             parsed = parse_lidl_json(tmp_path)
             if parsed:

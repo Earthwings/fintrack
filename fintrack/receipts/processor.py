@@ -261,6 +261,100 @@ def parse_edeka_receipt(filepath: str | Path) -> Optional[ParsedReceipt]:
         source_file=filepath.name
     )
 
+def parse_ikea_receipt(filepath: str | Path) -> Optional[ParsedReceipt]:
+    """Parse an IKEA PDF receipt."""
+    filepath = Path(filepath)
+    try:
+        text = subprocess.check_output(["pdftotext", "-layout", str(filepath), "-"], encoding="utf-8")
+    except Exception as e:
+        logger.error(f"Failed to run pdftotext on {filepath}: {e}")
+        return None
+
+    lines = text.splitlines()
+    
+    receipt_date = None
+    total_amount = 0.0
+    payment_method = "Visa" # Default for IKEA often
+    items = []
+
+    # 1. Extract Date (format: DD.MM.YY HH:MM:SS)
+    date_match = re.search(r"(\d{2}\.\d{2}\.\d{2})\s+(\d{2}:\d{2})", text)
+    if date_match:
+        try:
+            receipt_date = datetime.strptime(date_match.group(1), "%d.%m.%y").date()
+        except:
+            pass
+    
+    if not receipt_date:
+        # Fallback from filename
+        fn_match = re.search(r"(\d{4}-\d{2}-\d{2})", filepath.name)
+        if fn_match:
+            receipt_date = datetime.strptime(fn_match.group(1), "%Y-%m-%d").date()
+
+    # 2. Extract Total (format: Summe 405,84)
+    sum_match = re.search(r"Summe\s+(\d+,\d{2})", text)
+    if sum_match:
+        total_amount = float(sum_match.group(1).replace(",", "."))
+
+    # 3. Extract Items
+    last_item_name = None
+    
+    for i, line in enumerate(lines):
+        clean_line = line.strip()
+        if not clean_line: continue
+        
+        if "Summe" in clean_line and i > 10: # Avoid false positives in header
+            break
+            
+        # Pattern 1: Name + Price + Tax (on one line)
+        # e.g. "SJÖSS Ladeger/2USB-A        14,99  0"
+        m1 = re.search(r"^([A-ZÄÖÜ].+?)\s+(\d+,\d{2})\s+(\d)$", clean_line)
+        if m1 and "Artikel" not in clean_line and "Summe" not in clean_line:
+            name = m1.group(1).strip()
+            price = float(m1.group(2).replace(",", "."))
+            items.append(_create_item(name, 1.0, price, price))
+            last_item_name = None
+            continue
+
+        # Pattern 2: Name line only (often followed by Artikel or Qty*Price)
+        # e.g. "KALLAX Eins/2 Schubl   14729"
+        if len(clean_line) > 5 and not any(k in clean_line for k in ["Artikel", "Summe", "Datum", "*", "MwSt", "Uhrzeit"]):
+             # Check if it looks like a name (usually starts with capital letter)
+             if clean_line[0].isupper():
+                 last_item_name = clean_line
+                 # Clean potential suffix like "14729" (store code?)
+                 last_item_name = re.sub(r"\s+\d{5}$", "", last_item_name).strip()
+                 continue
+            
+        # Pattern 3: Quantity * UnitPrice TotalPrice Tax
+        # e.g. "      2 *     30,00         60,00  0"
+        m3 = re.search(r"(\d+)\s*\*\s*(\d+,\d{2})\s+(\d+,\d{2})\s+(\d)$", clean_line)
+        if m3 and last_item_name:
+            qty = float(m3.group(1))
+            u_price = float(m3.group(2).replace(",", "."))
+            t_price = float(m3.group(3).replace(",", "."))
+            items.append(_create_item(last_item_name, qty, u_price, t_price))
+            last_item_name = None
+            continue
+            
+        # Pattern 4: Discount (indented)
+        # e.g. "   SO_Bistro_PlantdogDrin       -0,20"
+        m4 = re.search(r"^\s{2,}(.+?)\s+(-\d+,\d{2})$", line)
+        if m4:
+            name = m4.group(1).strip()
+            val = float(m4.group(2).replace(",", "."))
+            items.append(ParsedReceiptItem(name=name, quantity=1.0, unit_price=val, total_price=val))
+            continue
+
+    return ParsedReceipt(
+        date=receipt_date or date.today(),
+        total_amount=total_amount,
+        retailer="IKEA",
+        items=items,
+        payment_method=payment_method,
+        source_file=filepath.name
+    )
+
 def parse_lidl_json(filepath: str | Path) -> Optional[ParsedReceipt]:
     """Parse a Lidl Plus JSON ticket."""
     import json
@@ -347,6 +441,9 @@ def match_receipt_to_tx(receipts_dir: Path, tx_date: date, tx_amount: float, rec
     elif any(k in recipient_lower or k in purpose_lower for k in ["edeka", "cap ", "cap-", "malmsheim"]):
         retailer_folder = "edeka"
         parse_func = parse_edeka_receipt
+    elif any(k in recipient_lower or k in purpose_lower for k in ["ikea"]):
+        retailer_folder = "ikea"
+        parse_func = parse_ikea_receipt
 
     if not retailer_folder:
         return None
