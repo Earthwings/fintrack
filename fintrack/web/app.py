@@ -592,14 +592,14 @@ async def trends_page(
             "selected_category": category or "",
             "selected_period": period,
             "available_years": available_years,
-            "labels": json.dumps(labels),
-            "data_points": json.dumps(data_points),
-            "raw_dates": json.dumps(raw_dates),
+            "labels": labels,
+            "data_points": data_points,
+            "raw_dates": raw_dates,
             "chart_color": color,
             "chart_icon": icon,
             "review_count": review_count,
             "show_transfers": show_transfers,
-            "tx_previews": json.dumps(dict(tx_previews)),
+            "tx_previews": dict(tx_previews),
         },
     )
 
@@ -910,15 +910,14 @@ async def analytics_page(
     review_count = _review_count(session)
     session.close()
 
-    import json
     return templates.TemplateResponse(
         request=request,
         name="analytics.html",
         context={
             "request": request,
-            "trends_json": json.dumps(dict(trends_data)),
-            "kids_json": json.dumps(kids_data),
-            "kids_favorites_json": json.dumps(kids_favorites),
+            "trends_json": dict(trends_data),
+            "kids_json": kids_data,
+            "kids_favorites_json": kids_favorites,
             "item_query": item_query,
             "child_metric": child_metric,
             "review_count": review_count,
