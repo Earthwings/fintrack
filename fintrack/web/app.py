@@ -40,6 +40,22 @@ templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 templates.env.filters["t"] = translate
 templates.env.filters["icon"] = get_icon
 templates.env.filters["color"] = get_color
+
+def get_retailer_folder(retailer: str) -> str:
+    """Map retailer name to filesystem folder name."""
+    r = retailer.lower()
+    if "edeka" in r or "cap" in r:
+        return "edeka"
+    if "lidl" in r:
+        return "lidl"
+    if "ikea" in r:
+        return "ikea"
+    if "dm-" in r or "dm " in r or r == "dm":
+        return "dm"
+    return r
+
+templates.env.filters["retailer_folder"] = get_retailer_folder
+
 SORTED_CATEGORIES = sorted([c for c in CATEGORIES if c != "Other"], key=translate) + (["Other"] if "Other" in CATEGORIES else [])
 
 app = FastAPI(title="FinTrack")

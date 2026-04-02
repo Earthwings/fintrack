@@ -90,7 +90,7 @@
     <div id="receipt-{{ tx.id }}" class="receipt-detail-row" style="display: none;">
       <div class="receipt-header">
         <span class="retailer-name">{{ tx.receipt.retailer | upper }} Beleg</span>
-        <a href="/receipts/{{ tx.receipt.retailer }}/{{ tx.receipt.source_file }}" target="_blank" class="pdf-link">
+        <a href="/receipts/{{ tx.receipt.retailer | retailer_folder }}/{{ tx.receipt.source_file }}" target="_blank" class="pdf-link">
           <i data-lucide="external-link"></i> PDF öffnen
         </a>
       </div>
