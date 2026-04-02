@@ -771,6 +771,7 @@ async def do_import_receipt(request: Request, file: UploadFile):
         tmp_path = Path(tmp.name)
 
     session = get_session()
+    review_count = _review_count(session)
     try:
         from fintrack.receipts.processor import (
             parse_dm_receipt,
@@ -811,6 +812,7 @@ async def do_import_receipt(request: Request, file: UploadFile):
                 context={
                     "request": request,
                     "error": f"Beleg konnte nicht erkannt werden: {filename}",
+                    "review_count": review_count,
                 },
             )
 
@@ -839,6 +841,7 @@ async def do_import_receipt(request: Request, file: UploadFile):
                 context={
                     "request": request,
                     "success": f"Beleg bereits importiert: {final_filename}",
+                    "review_count": review_count,
                 },
             )
 
@@ -858,7 +861,7 @@ async def do_import_receipt(request: Request, file: UploadFile):
         tx_query = session.query(Transaction).filter(
             Transaction.date >= d_start,
             Transaction.date <= d_end,
-            abs(Transaction.amount) == abs(parsed.total_amount)
+            func.abs(Transaction.amount) == abs(parsed.total_amount)
         )
         
         tx_match = None
@@ -912,6 +915,7 @@ async def do_import_receipt(request: Request, file: UploadFile):
                 "request": request,
                 "success": msg,
                 "filename": filename,
+                "review_count": review_count,
             },
         )
 

@@ -35,6 +35,9 @@ def parse_dm_receipt(filepath: str | Path) -> Optional[ParsedReceipt]:
         logger.error(f"Failed to run pdftotext on {filepath}: {e}")
         return None
 
+    if "dm-drogerie" not in text.lower() and "dm-markt" not in text.lower() and "dm.de" not in text.lower():
+        return None
+
     lines = text.splitlines()
     
     receipt_date = None
@@ -184,9 +187,14 @@ def parse_edeka_receipt(filepath: str | Path) -> Optional[ParsedReceipt]:
     total_amount = 0.0
     payment_method = None
     items = []
-    retailer = "Edeka"
+    retailer = None
     if "CAP Markt" in text:
         retailer = "Cap"
+    elif "EDEKA" in text.upper() or "MARKTKAUF" in text.upper():
+        retailer = "Edeka"
+    
+    if not retailer:
+        return None
 
     # 1. Extract Date (format: DD.MM.YY HH:MM)
     date_match = re.search(r"(\d{2}\.\d{2}\.\d{2})\s+(\d{2}:\d{2})", text)
@@ -268,6 +276,9 @@ def parse_ikea_receipt(filepath: str | Path) -> Optional[ParsedReceipt]:
         text = subprocess.check_output(["pdftotext", "-layout", str(filepath), "-"], encoding="utf-8")
     except Exception as e:
         logger.error(f"Failed to run pdftotext on {filepath}: {e}")
+        return None
+
+    if "IKEA" not in text.upper():
         return None
 
     lines = text.splitlines()
