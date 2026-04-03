@@ -78,7 +78,7 @@
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-luxon@1.3.1"></script>
 <script>
     // --- 1. Item Trends Chart ---
-    const trendsData = {{ trends_json | safe }};
+    const trendsData = {{ trends_json | tojson }};
     const itemQuery = "{{ item_query }}";
     
     const trendCtx = document.getElementById('itemTrendChart').getContext('2d');
@@ -146,7 +146,7 @@
     document.getElementById('normalizeToggle').addEventListener('change', updateTrendChart);
 
     // --- 2. Kids Comparison Chart ---
-    const kidsData = {{ kids_json | safe }};
+    const kidsData = {{ kids_json | tojson }};
     const childMetric = "{{ child_metric }}";
     const kidsCtx = document.getElementById('kidsChart').getContext('2d');
     
@@ -208,7 +208,7 @@
         }
     });
     // --- 3. Favorites Chart (Top 10) ---
-    const favoritesData = {{ kids_favorites_json | safe }};
+    const favoritesData = {{ kids_favorites_json | tojson }};
     const favCtx = document.getElementById('favoritesChart').getContext('2d');
     const favoritesSection = document.getElementById('favoritesSection');
     

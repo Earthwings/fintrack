@@ -1,0 +1,4 @@
+## 2024-05-18 - [Fix XSS via Jinja Safe Filter Injection]
+**Vulnerability:** The application was passing `json.dumps()` output to the Jinja templating engine, which rendered the output via the `| safe` filter inside `<script>` tags, exposing the application to Cross-Site Scripting (XSS).
+**Learning:** Using `| safe` with `json.dumps()` in Jinja templates bypasses HTML escaping and makes the app vulnerable to XSS if the JSON payload contains malicious input, especially in `<script>` blocks. Jinja's native `| tojson` filter is explicitly designed to safely escape script tags.
+**Prevention:** Avoid pre-serializing data using `json.dumps()` in the backend when injecting JSON into templates. Instead, pass the raw python data structures to the Jinja context and serialize them securely with `{{ data | tojson }}`.
