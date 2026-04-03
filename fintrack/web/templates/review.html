@@ -20,7 +20,7 @@
   <input type="number" name="min_amount" value="{{ filters.min_amount or '' }}" placeholder="Min. €" class="input-text" style="width: 80px;">
   <input type="number" name="max_amount" value="{{ filters.max_amount or '' }}" placeholder="Max. €" class="input-text" style="width: 80px;">
   <button type="submit" class="btn btn-secondary">Filtern</button>
-  <a href="/review" class="btn btn-secondary" title="Filter zurücksetzen">✕</a>
+  <a href="/review" class="btn btn-secondary" aria-label="Filter zurücksetzen" title="Filter zurücksetzen">✕</a>
 </form>
 
 {% if not transactions %}

@@ -12,11 +12,11 @@ from datetime import date, datetime
 from pathlib import Path
 
 from fintrack.parser import (
-    ParsedStatement, 
-    RawTransaction, 
-    format_account_name, 
-    load_accounts, 
-    identify_account
+    ParsedStatement,
+    RawTransaction,
+    format_account_name,
+    identify_account,
+    load_accounts,
 )
 
 logger = logging.getLogger(__name__)

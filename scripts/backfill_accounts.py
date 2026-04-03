@@ -2,8 +2,9 @@
 
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from fintrack.models import Transaction, Statement
-from fintrack.parser import format_account_name, load_accounts, identify_account
+
+from fintrack.models import Statement, Transaction
+from fintrack.parser import format_account_name, identify_account, load_accounts
 
 # Database setup
 engine = create_engine("sqlite:///fintrack.db")

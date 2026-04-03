@@ -3,20 +3,20 @@
 from __future__ import annotations
 
 import logging
-from datetime import date, datetime, timedelta
+from datetime import timedelta
 from pathlib import Path
 from typing import Optional
 
 import typer
 from rich.console import Console
 from rich.table import Table
+from sqlalchemy import func, or_
 
 from fintrack.categories import CATEGORIES, SUB_LABELS
 from fintrack.db import get_session, init_db
 from fintrack.models import Transaction
 from fintrack.pipeline import run_import
 from fintrack.rules import apply_rules, load_rules
-from sqlalchemy import func, or_
 
 app = typer.Typer(help="FinTrack – local AI finance tracker")
 receipts_app = typer.Typer(help="Manage digital receipts (dm, Lidl)")
@@ -400,8 +400,8 @@ def receipts_sync_local(
     _setup(config)
     session = get_session()
 
-    from fintrack.receipts.processor import parse_dm_receipt, parse_lidl_json
     from fintrack.models import Receipt, ReceiptItem, Transaction
+    from fintrack.receipts.processor import parse_dm_receipt, parse_lidl_json
 
     # Support multiple formats
     files = []

@@ -22,8 +22,8 @@ from sqlalchemy import and_, extract, func, or_
 from fintrack.categories import CATEGORIES, SUB_LABELS
 from fintrack.db import get_session, init_db
 from fintrack.i18n import TRANSLATIONS, get_color, get_icon, translate
-from fintrack.models import Transaction, Statement, Receipt, ReceiptItem
-from fintrack.parser import load_accounts, format_account_name
+from fintrack.models import Receipt, ReceiptItem, Statement, Transaction
+from fintrack.parser import format_account_name, load_accounts
 from fintrack.pipeline import run_import
 from fintrack.rules import load_rules
 
@@ -484,7 +484,6 @@ async def trends_page(
     period: str = "12m",
     show_transfers: bool = False,
 ):
-    import json
     from datetime import date
 
     from dateutil.relativedelta import relativedelta
@@ -910,7 +909,6 @@ async def analytics_page(
     review_count = _review_count(session)
     session.close()
 
-    import json
     return templates.TemplateResponse(
         request=request,
         name="analytics.html",
