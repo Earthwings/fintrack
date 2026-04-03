@@ -12,7 +12,6 @@ from fintrack.amazon import get_amazon_context, parse_amazon_history
 from fintrack.anomaly import detect_anomaly
 from fintrack.llm import llm_categorize
 from fintrack.models import Transaction
-from fintrack.parser import RawTransaction, parse_ing_csv
 from fintrack.rules import Rule, apply_rules
 
 logger = logging.getLogger(__name__)
@@ -53,7 +52,7 @@ def run_import(
         from fintrack.pdf_parser import parse_pdf
         statement_data = parse_pdf(filepath)
     else:
-        from fintrack.parser import parse_dkb_csv, parse_ing_csv, parse_comdirect_csv
+        from fintrack.parser import parse_comdirect_csv, parse_dkb_csv, parse_ing_csv
 
         try:
             with open(filepath, encoding="latin-1", errors="ignore") as f:
@@ -132,8 +131,8 @@ def run_import(
         session.flush()
 
         # Phase 1.5: Receipt Matching (Auto-associate receipts with the new transaction)
-        from fintrack.receipts.processor import match_receipt_to_tx
         from fintrack.models import Receipt, ReceiptItem
+        from fintrack.receipts.processor import match_receipt_to_tx
         
         # Look for receipts in 'data/receipts' relative to the project root
         # We assume 'data/receipts' exists if syncing is enabled

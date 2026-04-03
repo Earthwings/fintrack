@@ -3,12 +3,12 @@
 {% block content %}
 
 <div class="page-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-  <a href="/?year={{ prev_year }}&month={{ prev_month }}&show_transfers={{ 'true' if show_transfers else 'false' }}" class="btn btn-secondary" style="padding: 0.4rem 0.8rem;">&laquo;</a>
+  <a href="/?year={{ prev_year }}&month={{ prev_month }}&show_transfers={{ 'true' if show_transfers else 'false' }}" class="btn btn-secondary" style="padding: 0.4rem 0.8rem;" aria-label="Vorheriger Monat" title="Vorheriger Monat">&laquo;</a>
   <div style="text-align: center;">
     <h1 style="margin-bottom: 0;">{{ year }}-{{ "%02d"|format(month) }}</h1>
     <p class="subtitle" style="margin-top: 0;">Gesamtausgaben: <strong>{{ "%.2f"|format(total_spending) }} €</strong></p>
   </div>
-  <a href="/?year={{ next_year }}&month={{ next_month }}&show_transfers={{ 'true' if show_transfers else 'false' }}" class="btn btn-secondary" style="padding: 0.4rem 0.8rem;">&raquo;</a>
+  <a href="/?year={{ next_year }}&month={{ next_month }}&show_transfers={{ 'true' if show_transfers else 'false' }}" class="btn btn-secondary" style="padding: 0.4rem 0.8rem;" aria-label="Nächster Monat" title="Nächster Monat">&raquo;</a>
 </div>
 
 <div class="filter-bar" style="margin-bottom: 1.5rem; display: flex; justify-content: center; gap: 2rem; align-items: center;">
