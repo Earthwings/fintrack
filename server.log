@@ -1,0 +1,9 @@
+INFO:     Started server process [26208]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+INFO:     127.0.0.1:47240 - "GET /trends HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47240 - "GET /static/style.css HTTP/1.1" 200 OK
+INFO:     127.0.0.1:47240 - "GET /analytics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43790 - "GET /analytics HTTP/1.1" 200 OK
+INFO:     127.0.0.1:43790 - "GET /static/style.css HTTP/1.1" 200 OK
