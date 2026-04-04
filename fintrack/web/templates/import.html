@@ -3,7 +3,7 @@
 {% block content %}
 
 <div class="page-header">
-  <h1>CSV importieren</h1>
+  <h1>Belege & Kontoauszüge importieren</h1>
 </div>
 
 {% if result %}
@@ -23,6 +23,12 @@
   <a href="/review" class="btn btn-primary">Review starten →</a>
   {% endif %}
 </div>
+{% if background_active %}
+<div class="import-result info">
+  <p>🤖 <strong>KI-Kategorisierung läuft...</strong></p>
+  <p>Die Buchungen wurden eingelesen. Die KI analysiert nun im Hintergrund weitere Details und prüft auf Anomalien. Die Ergebnisse sind in Kürze in der Übersicht verfügbar.</p>
+</div>
+{% endif %}
 {% endif %}
 
 {% if success %}
@@ -39,12 +45,12 @@
 
 <div class="import-grid">
   <section class="card">
-    <h3>Kontoauszug (CSV)</h3>
+    <h3>Kontoauszug (CSV / PDF)</h3>
     <form action="/import" method="post" enctype="multipart/form-data" class="import-form">
       <div class="upload-area" onclick="document.getElementById('file-csv').click()">
-        <p>📂 CSV hier ablegen</p>
-        <p class="upload-hint">oder klicken zum Auswählen</p>
-        <input type="file" name="file" id="file-csv" accept=".csv" required style="display:none" onchange="this.form.submit()">
+        <p>📂 Kontoauszug hier ablegen</p>
+        <p class="upload-hint">oder klicken (CSV/PDF)</p>
+        <input type="file" name="file" id="file-csv" accept=".csv,.pdf" required style="display:none" onchange="this.form.submit()">
       </div>
     </form>
   </section>

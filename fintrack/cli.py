@@ -73,7 +73,7 @@ def imp(
         console.print(f"[cyan]Importing[/cyan] {f.name}...")
         try:
             with get_session() as session:
-                result = run_import(
+                result, _ = run_import(
                     f,
                     session,
                     rules,

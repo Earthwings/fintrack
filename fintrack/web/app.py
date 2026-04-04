@@ -13,7 +13,7 @@ from typing import Optional
 # Setup / App Init
 # ------------------------------------------------------------------
 import yaml
-from fastapi import FastAPI, Form, Request, UploadFile
+from fastapi import FastAPI, Form, Request, UploadFile, BackgroundTasks
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -24,7 +24,7 @@ from fintrack.db import get_session, init_db
 from fintrack.i18n import TRANSLATIONS, get_color, get_icon, translate
 from fintrack.models import Transaction, Statement, Receipt, ReceiptItem
 from fintrack.parser import load_accounts, format_account_name
-from fintrack.pipeline import run_import
+from fintrack.pipeline import run_import, process_ai_pipeline
 from fintrack.rules import load_rules
 
 try:
@@ -757,17 +757,55 @@ async def import_page(request: Request):
         context={"request": request, "review_count": review_count},
     )
 
+@app.post("/import")
+async def do_import(request: Request, file: UploadFile, background_tasks: BackgroundTasks):
+    """Process uploaded statement (CSV or PDF)."""
+    content = await file.read()
+    filename = file.filename
+    ext = Path(filename).suffix.lower()
 
-    return templates.TemplateResponse(
-        request=request,
-        name="import.html",
-        context={
-            "request": request,
-            "result": result,
-            "filename": file.filename,
-            "review_count": result.needs_review + result.anomalies,
-        },
-    )
+    if ext not in [".csv", ".pdf"]:
+        return templates.TemplateResponse(
+            request=request,
+            name="import.html",
+            context={
+                "request": request,
+                "error": f"Ungültiges Dateiformat: {filename}. Nur .csv und .pdf erlaubt.",
+                "review_count": _review_count(get_session()),
+            },
+        )
+
+    # Save UploadFile to a temporary path
+    import tempfile
+    with tempfile.NamedTemporaryFile(suffix=ext, delete=False) as tmp:
+        tmp.write(content)
+        tmp_path = Path(tmp.name)
+
+    session = get_session()
+    try:
+        rules = load_rules()
+        # Phase 1 & 2: Sync (Ingestion + Rules)
+        result, new_ids = run_import(tmp_path, session, rules, skip_llm=True)
+        
+        # Phase 3 & 4: Background (AI + Anomalies)
+        if new_ids:
+            background_tasks.add_task(process_ai_pipeline, new_ids)
+        
+        return templates.TemplateResponse(
+            request=request,
+            name="import.html",
+            context={
+                "request": request,
+                "result": result,
+                "filename": filename,
+                "review_count": _review_count(session),
+                "background_active": True if new_ids else False
+            },
+        )
+    finally:
+        tmp_path.unlink(missing_ok=True)
+        session.close()
+
 
 
 @app.post("/import/receipt")

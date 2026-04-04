@@ -36,7 +36,7 @@ def run_import(
     base_url: str = "http://localhost:11434",
     anomaly_threshold: float = 200.0,
     skip_llm: bool = False,
-) -> ImportResult:
+) -> tuple[ImportResult, list[int]]:
     """Run the full 5-phase pipeline on a single statement file."""
     result = ImportResult()
     filepath = Path(filepath)
@@ -182,6 +182,10 @@ def run_import(
             result.auto_categorized += 1
 
     # Phase 3: LLM for remaining
+    if skip_llm:
+        session.commit()
+        return result, [tx.id for tx in new_txs]
+
     unmatched = [tx for tx in new_txs if tx.status != "auto_categorized"]
     if unmatched and not skip_llm:
         from rich.progress import (
@@ -280,4 +284,89 @@ def run_import(
         result.needs_review,
         result.anomalies,
     )
-    return result
+    return result, [tx.id for tx in new_txs]
+
+
+def process_ai_pipeline(
+    tx_ids: list[int],
+    model: str = "llama3.2:3b",
+    base_url: str = "http://localhost:11434",
+    anomaly_threshold: float = 200.0,
+):
+    """Refined Phase 3 & 4: Run AI and anomaly detection in background."""
+    if not tx_ids:
+        return
+
+    from fintrack.db import get_session
+    from fintrack.models import Transaction
+    from fintrack.amazon import get_amazon_context, parse_amazon_history
+    from fintrack.anomaly import detect_anomaly
+    from fintrack.llm import llm_categorize
+
+    session = get_session()
+    txs = session.query(Transaction).filter(Transaction.id.in_(tx_ids)).all()
+    if not txs:
+        session.close()
+        return
+
+    # Prep Amazon context from general data folder
+    # We assume 'data' is relative to app root
+    amazon_history = parse_amazon_history(Path("data"))
+
+    # Select transactions that weren't categorized by rules
+    unmatched = [tx for tx in txs if tx.status not in ["auto_categorized", "manual_correction"]]
+
+    if unmatched:
+        for tx in unmatched:
+            amazon_context = None
+            recipient_lower = tx.recipient.lower()
+            if "amazon" in recipient_lower or "amzn" in recipient_lower:
+                amazon_context = get_amazon_context(amazon_history, tx.date, tx.amount)
+                tx.context = amazon_context
+
+            from fintrack.categories import get_restricted_categories
+            allowed_cats = get_restricted_categories(tx.recipient)
+
+            try:
+                category = llm_categorize(
+                    tx.recipient,
+                    tx.purpose,
+                    tx.raw_purpose or "",
+                    session,
+                    model=model,
+                    base_url=base_url,
+                    amazon_context=amazon_context,
+                    allowed_categories=allowed_cats,
+                )
+                if category:
+                    tx.category = category
+                    tx.status = "llm_categorized"
+                else:
+                    tx.status = "needs_review"
+            except Exception as e:
+                logger.error(f"Background AI categorisation failed for TX {tx.id}: {e}")
+                tx.status = "needs_review"
+
+    # Phase 4 (Anomaly detection) for ALL newly imported txs that have a category
+    # (even auto_categorized might be anomalies)
+    txs_with_cat = [tx for tx in txs if tx.category is not None]
+    for tx in txs_with_cat:
+        try:
+            is_anomaly, reason = detect_anomaly(
+                tx,
+                session,
+                threshold_eur=anomaly_threshold,
+                model=model,
+                base_url=base_url,
+            )
+            if is_anomaly:
+                tx.is_anomaly = True
+                tx.anomaly_reason = reason
+                if tx.status == "auto_categorized":
+                    tx.status = "needs_review"
+        except Exception as e:
+            logger.error(f"Background anomaly detection failed for TX {tx.id}: {e}")
+
+    session.commit()
+    session.close()
+    logger.info("Background AI processing done for %d transactions.", len(tx_ids))
