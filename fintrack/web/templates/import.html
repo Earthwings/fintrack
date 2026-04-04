@@ -26,11 +26,11 @@
 {% endif %}
 
 <section class="card">
-  <form method="post" enctype="multipart/form-data" class="import-form">
+  <form action="/import" method="post" enctype="multipart/form-data" class="import-form">
     <div class="upload-area" id="upload-area">
       <p>📂 ING-Kontoauszug (CSV) hier ablegen</p>
       <p class="upload-hint">oder klicken zum Auswählen</p>
-      <input type="file" name="file" id="file-input" accept=".csv" required>
+      <input type="file" name="file" id="file-input" accept=".csv, .CSV" required>
     </div>
     <div id="file-name" class="file-name-display"></div>
     <button type="submit" class="btn btn-primary btn-full">Importieren</button>
