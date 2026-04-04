@@ -47,10 +47,10 @@
   <section class="card">
     <h3>Kontoauszug (CSV / PDF)</h3>
     <form action="/import" method="post" enctype="multipart/form-data" class="import-form">
-      <div class="upload-area" onclick="document.getElementById('file-csv').click()">
+      <div id="area-csv" class="upload-area" onclick="document.getElementById('file-csv').click()">
         <p>📂 Kontoauszug hier ablegen</p>
         <p class="upload-hint">oder klicken (CSV/PDF)</p>
-        <input type="file" name="file" id="file-csv" accept=".csv,.pdf" required style="display:none" onchange="this.form.submit()">
+        <input type="file" name="files" id="file-csv" accept=".csv,.pdf" required multiple style="display:none" onchange="this.form.submit()">
       </div>
     </form>
   </section>
@@ -58,33 +58,47 @@
   <section class="card">
     <h3>Kassenbon (PDF/JSON)</h3>
     <form action="/import/receipt" method="post" enctype="multipart/form-data" class="import-form">
-      <div class="upload-area upload-receipt" onclick="document.getElementById('file-receipt').click()">
+      <div id="area-receipt" class="upload-area upload-receipt" onclick="document.getElementById('file-receipt').click()">
         <p>🧾 Beleg hier ablegen</p>
         <p class="upload-hint">oder klicken (PDF/JSON)</p>
-        <input type="file" name="file" id="file-receipt" accept=".pdf,.json" required style="display:none" onchange="this.form.submit()">
+        <input type="file" name="files" id="file-receipt" accept=".pdf,.json" required multiple style="display:none" onchange="this.form.submit()">
       </div>
     </form>
   </section>
 </div>
 
 <script>
-const area = document.getElementById('upload-area');
-const input = document.getElementById('file-input');
-const display = document.getElementById('file-name');
+document.querySelectorAll('.upload-area').forEach(area => {
+  const input = area.querySelector('input[type="file"]');
+  const hint = area.querySelector('.upload-hint');
 
-area.addEventListener('click', () => input.click());
-area.addEventListener('dragover', e => { e.preventDefault(); area.classList.add('drag-over'); });
-area.addEventListener('dragleave', () => area.classList.remove('drag-over'));
-area.addEventListener('drop', e => {
-  e.preventDefault();
-  area.classList.remove('drag-over');
-  if (e.dataTransfer.files[0]) {
-    input.files = e.dataTransfer.files;
-    display.textContent = e.dataTransfer.files[0].name;
-  }
-});
-input.addEventListener('change', () => {
-  display.textContent = input.files[0]?.name || '';
+  area.addEventListener('dragover', e => { 
+    e.preventDefault(); 
+    area.classList.add('drag-over'); 
+  });
+  
+  area.addEventListener('dragleave', () => {
+    area.classList.remove('drag-over');
+  });
+
+  area.addEventListener('drop', e => {
+    e.preventDefault();
+    area.classList.remove('drag-over');
+    
+    if (e.dataTransfer.files.length > 0) {
+      input.files = e.dataTransfer.files;
+      const count = input.files.length;
+      hint.textContent = count > 1 ? `${count} Dateien ausgewählt` : input.files[0].name;
+      input.form.submit();
+    }
+  });
+
+  input.addEventListener('change', () => {
+    if (input.files.length > 0) {
+      const count = input.files.length;
+      hint.textContent = count > 1 ? `${count} Dateien ausgewählt` : input.files[0].name;
+    }
+  });
 });
 </script>
 {% endblock %}
