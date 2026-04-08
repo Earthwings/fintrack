@@ -1,9 +1,10 @@
-import sys
-from pathlib import Path
 from datetime import date, timedelta
+from pathlib import Path
+
 from fintrack.db import get_session, init_db
-from fintrack.models import Transaction, Receipt, ReceiptItem
+from fintrack.models import Receipt, Transaction
 from fintrack.receipts.processor import parse_edeka_receipt
+
 
 def test_matching():
     init_db("test_fintrack.db")

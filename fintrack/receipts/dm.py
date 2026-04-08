@@ -1,9 +1,8 @@
 import logging
-import os
 import re
-import time
 from pathlib import Path
-from playwright.sync_api import sync_playwright, TimeoutError
+
+from playwright.sync_api import TimeoutError, sync_playwright
 
 logger = logging.getLogger(__name__)
 

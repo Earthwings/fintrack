@@ -1,6 +1,7 @@
-import sys
 from pathlib import Path
+
 from fintrack.receipts.processor import parse_edeka_receipt
+
 
 def test_edeka():
     sample_file = Path("data/receipts/edeka/Kassenbon_2026-04-02_08.52.pdf")

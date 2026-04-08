@@ -1,6 +1,7 @@
-import sys
 from pathlib import Path
+
 from fintrack.receipts.processor import parse_ikea_receipt
+
 
 def test_ikea():
     sample_file = Path("data/receipts/ikea/Kassenbon 9900224005500043140226.pdf")
