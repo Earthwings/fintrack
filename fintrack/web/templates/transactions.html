@@ -78,7 +78,24 @@
         <span class="tx-amount {% if tx.amount < 0 %}negative{% else %}positive{% endif %}">
           {{ "%.2f"|format(tx.amount) }} €
         </span>
-        <span class="tx-cat-badge">{{ tx.category | t if tx.category else 'Unkategorisiert' }}</span>
+        {% if tx.status == 'auto_categorized' %}
+          {% set badge_class = 'source-rule' %}
+          {% set badge_title = 'Regelbasiert klassifiziert' %}
+          {% set badge_icon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>' %}
+        {% elif tx.status == 'llm_categorized' %}
+          {% set badge_class = 'source-llm' %}
+          {% set badge_title = 'Vom LLM klassifiziert' %}
+          {% set badge_icon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.22 4.22l2.12 2.12M17.66 17.66l2.12 2.12M2 12h3M19 12h3M4.22 19.78l2.12-2.12M17.66 6.34l2.12-2.12"/></svg>' %}
+        {% elif tx.status == 'manual_correction' %}
+          {% set badge_class = 'source-manual' %}
+          {% set badge_title = 'Manuell kategorisiert' %}
+          {% set badge_icon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>' %}
+        {% else %}
+          {% set badge_class = 'source-review' %}
+          {% set badge_title = 'Noch nicht klassifiziert' %}
+          {% set badge_icon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>' %}
+        {% endif %}
+        <span class="tx-cat-badge {{ badge_class }}" title="{{ badge_title }} – {{ tx.category | t if tx.category else 'Unkategorisiert' }}">{{ badge_icon | safe }}{{ tx.category | t if tx.category else 'Unkategorisiert' }}</span>
       </div>
 
       <a href="/edit/{{ tx.id }}" class="edit-link" title="Bearbeiten">
