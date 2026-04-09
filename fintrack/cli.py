@@ -391,6 +391,102 @@ def reprocess_amazon(
     console.print(f"[green]✓[/green] {updated} Amazon-Buchungen neu kategorisiert.")
 
 
+@app.command(name="apply-llm")
+def apply_llm_cmd(
+    all: bool = typer.Option(False, "--all", help="Auch bereits LLM-klassifizierte erneut verarbeiten"),
+    verbose: bool = typer.Option(False, "--verbose", help="Einzelne Ergebnisse anzeigen"),
+    config: str = typer.Option("config.yaml", help="Pfad zur config.yaml"),
+) -> None:
+    """LLM-Klassifikation für alle offenen (needs_review) Buchungen nachholen.
+
+    Amazon-Buchungen werden übersprungen – dafür bitte 'reprocess-amazon' nutzen.
+    """
+    cfg = _setup(config)
+    ollama_cfg = cfg.get("ollama", {})
+    model = ollama_cfg.get("model", "llama3.2:3b")
+    base_url = ollama_cfg.get("base_url", "http://localhost:11434")
+
+    from fintrack.llm import llm_categorize
+    from fintrack.rules import apply_rules, load_rules
+
+    session = get_session()
+
+    query = session.query(Transaction).filter(
+        Transaction.status != "manual_correction",
+        ~Transaction.recipient.ilike("%amazon%"),
+        ~Transaction.recipient.ilike("%amzn%"),
+    )
+    if not all:
+        query = query.filter(Transaction.status == "needs_review")
+
+    txs = query.all()
+    if not txs:
+        console.print("[green]Keine Buchungen zum Verarbeiten.[/green]")
+        return
+
+    console.print(f"[cyan]Verarbeite {len(txs)} Buchungen mit LLM ({model})...[/cyan]")
+
+    from rich.progress import (
+        BarColumn,
+        Progress,
+        SpinnerColumn,
+        TextColumn,
+        TimeRemainingColumn,
+    )
+
+    with Progress(
+        SpinnerColumn(),
+        TextColumn("[progress.description]{task.description}"),
+        BarColumn(),
+        TextColumn("[progress.percentage]{task.percentage:>3.0f}%"),
+        TimeRemainingColumn(),
+        disable=verbose,
+    ) as progress:
+        task = progress.add_task("LLM Analyse", total=len(txs))
+        updated = skipped = 0
+
+        for tx in txs:
+            from fintrack.categories import get_restricted_categories
+            allowed_cats = get_restricted_categories(tx.recipient)  # None for non-Amazon/PayPal
+
+            category = llm_categorize(
+                tx.recipient,
+                tx.purpose,
+                tx.raw_purpose or "",
+                session,
+                model=model,
+                base_url=base_url,
+                allowed_categories=allowed_cats,
+            )
+
+            if category:
+                if verbose:
+                    console.print(
+                        f"[bold]{tx.date}[/bold] {tx.amount:+.2f}€  "
+                        f"{tx.recipient[:35]}  →  [green]{category}[/green]"
+                    )
+                tx.category = category
+                tx.status = "llm_categorized"
+                updated += 1
+            else:
+                skipped += 1
+                if verbose:
+                    console.print(
+                        f"[bold]{tx.date}[/bold] {tx.amount:+.2f}€  "
+                        f"{tx.recipient[:35]}  →  [yellow]kein Ergebnis (needs_review)[/yellow]"
+                    )
+
+            if not verbose:
+                progress.advance(task)
+
+        session.commit()
+
+    console.print(
+        f"[green]✓[/green] {updated} klassifiziert · "
+        f"[yellow]{skipped} ohne Ergebnis (weiterhin needs_review)[/yellow]"
+    )
+
+
 @receipts_app.command("sync")
 def receipts_sync_local(
     path: Path = typer.Option(Path("data/receipts/dm"), help="Path to local receipts (dm PDFs or Lidl JSONs)"),

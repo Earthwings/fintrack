@@ -139,8 +139,14 @@ def llm_categorize(
     examples = _fetch_similar(session, recipient, purpose, allowed_categories)
     prompt = _build_prompt(recipient, raw_purpose or purpose, examples, amazon_context)
 
-    # Use restricted categories if provided, otherwise full list
-    cats_to_use = allowed_categories if allowed_categories else CATEGORIES
+    # Categories that must only be assigned by rules or humans – never by the LLM
+    _LLM_NEVER = {"Income", "Transfers", "Cash", "Savings & Investments"}
+
+    # Use restricted categories if provided, otherwise full list minus blocked ones
+    cats_to_use = [
+        c for c in (allowed_categories if allowed_categories else CATEGORIES)
+        if c not in _LLM_NEVER
+    ]
 
     from fintrack.i18n import TRANSLATIONS
 
