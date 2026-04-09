@@ -14,7 +14,7 @@
   </div>
   
   <form id="filter-form" action="/trends" method="get" style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
-    <select name="period" class="select-cat" onchange="this.form.submit()" style="min-width: 160px;">
+    <select name="period" class="select-cat" onchange="this.form.submit()" style="min-width: 160px;" aria-label="Zeitraum auswählen">
       <option value="12m" {% if selected_period == '12m' %}selected{% endif %}>Letzte 12 Monate</option>
       <option value="all" {% if selected_period == 'all' %}selected{% endif %}>Alle Daten</option>
       {% if available_years %}
@@ -26,7 +26,7 @@
       {% endif %}
     </select>
 
-    <select name="category" class="select-cat" onchange="this.form.submit()" style="min-width: 200px;">
+    <select name="category" class="select-cat" onchange="this.form.submit()" style="min-width: 200px;" aria-label="Kategorie auswählen">
       <option value="">Gesamtausgaben</option>
       {% for cat in categories %}
       <option value="{{ cat }}" {% if cat == selected_category %}selected{% endif %}>

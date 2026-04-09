@@ -8,19 +8,19 @@
 </div>
 
 <form method="get" class="filter-bar" style="display: flex; gap: 1rem; align-items: center;">
-  <input type="text" name="q" value="{{ filters.q or '' }}" placeholder="Suchen..." class="input-text" style="flex: 1;">
+  <input type="text" name="q" value="{{ filters.q or '' }}" placeholder="Suchen..." class="input-text" style="flex: 1;" aria-label="Suchbegriff">
   
-  <select name="account" onchange="this.form.submit()" class="input-text" style="width: auto;">
+  <select name="account" onchange="this.form.submit()" class="input-text" style="width: auto;" aria-label="Konto auswählen">
       <option value="">Alle Konten</option>
       {% for acc in accounts %}
       <option value="{{ acc }}" {% if current_account == acc %}selected{% endif %}>{{ acc }}</option>
       {% endfor %}
   </select>
 
-  <input type="number" name="min_amount" value="{{ filters.min_amount or '' }}" placeholder="Min. €" class="input-text" style="width: 80px;">
-  <input type="number" name="max_amount" value="{{ filters.max_amount or '' }}" placeholder="Max. €" class="input-text" style="width: 80px;">
+  <input type="number" name="min_amount" value="{{ filters.min_amount or '' }}" placeholder="Min. €" class="input-text" style="width: 80px;" aria-label="Minimaler Betrag in Euro">
+  <input type="number" name="max_amount" value="{{ filters.max_amount or '' }}" placeholder="Max. €" class="input-text" style="width: 80px;" aria-label="Maximaler Betrag in Euro">
   <button type="submit" class="btn btn-secondary">Filtern</button>
-  <a href="/review" class="btn btn-secondary" title="Filter zurücksetzen">✕</a>
+  <a href="/review" class="btn btn-secondary" title="Filter zurücksetzen" aria-label="Filter zurücksetzen">✕</a>
 </form>
 
 {% if not transactions %}
