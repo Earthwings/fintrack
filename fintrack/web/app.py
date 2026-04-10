@@ -777,7 +777,8 @@ async def do_import(
         rules = load_rules()
         for file in files:
             content = await file.read()
-            filename = file.filename
+            # SECURITY: Sanitize filename to prevent path traversal
+            filename = Path(file.filename).name if file.filename else "unknown"
             ext = Path(filename).suffix.lower()
 
             if ext not in [".csv", ".pdf"]:
@@ -843,7 +844,8 @@ async def do_import_receipt(request: Request, files: list[UploadFile] = File(...
 
         for file in files:
             content = await file.read()
-            filename = file.filename
+            # SECURITY: Sanitize filename to prevent path traversal
+            filename = Path(file.filename).name if file.filename else "unknown"
             ext = Path(filename).suffix.lower()
 
             if ext not in [".pdf", ".json"]:
