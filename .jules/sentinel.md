@@ -1,0 +1,4 @@
+## 2026-04-11 - [Path Traversal in File Uploads]
+**Vulnerability:** The application was vulnerable to path traversal during file uploads. It used `file.filename` directly from the user's `UploadFile` request to determine the destination path in `/import` and `/api/receipts/upload`. An attacker could exploit this by uploading a file named `../../../etc/passwd` to write files outside the intended `data/receipts/` directory.
+**Learning:** FastAPI's `UploadFile.filename` contains exactly the value sent by the client. It is entirely user-controlled and unsafe. Constructing a path via simple string interpolation or concatenation directly with this filename allows path traversal.
+**Prevention:** Always sanitize the user-provided filename. To extract only the base name and drop any malicious directory components, always use `Path(file.filename).name` before using the filename in any server-side path construction operations.
