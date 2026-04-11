@@ -1,11 +1,19 @@
-import sys
-from pathlib import Path
 from datetime import date, timedelta
+from pathlib import Path
+
+import pytest
+
 from fintrack.db import get_session, init_db
-from fintrack.models import Transaction, Receipt, ReceiptItem
+from fintrack.models import Receipt, Transaction
 from fintrack.receipts.processor import parse_edeka_receipt
 
+
 def test_matching():
+    # Only run this test if the sample receipt is present
+    sample_file = Path("data/receipts/edeka/Kassenbon_2026-04-02_08.52.pdf")
+    if not sample_file.exists():
+        pytest.skip(f"Sample receipt not found: {sample_file}")
+
     init_db("test_fintrack.db")
     session = get_session()
     
@@ -25,7 +33,6 @@ def test_matching():
     session.commit()
     
     # 2. Parse sample receipt
-    sample_file = Path("data/receipts/edeka/Kassenbon_2026-04-02_08.52.pdf")
     parsed = parse_edeka_receipt(sample_file)
     
     # 3. Use matching logic (adapted from app.py)
