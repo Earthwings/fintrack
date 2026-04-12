@@ -6,6 +6,11 @@ from fintrack.models import Transaction, Receipt, ReceiptItem
 from fintrack.receipts.processor import parse_edeka_receipt
 
 def test_matching():
+    sample_file = Path("data/receipts/edeka/Kassenbon_2026-04-02_08.52.pdf")
+    if not sample_file.exists():
+        import pytest
+        pytest.skip(f"Skipping test because {sample_file} does not exist")
+
     init_db("test_fintrack.db")
     session = get_session()
     
