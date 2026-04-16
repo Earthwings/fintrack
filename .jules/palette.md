@@ -1,0 +1,3 @@
+## 2025-04-09 - Ensure aria-labels for Placeholder-Only Filter Forms
+**Learning:** The application's filter forms heavily rely on placeholder text (e.g. `<input placeholder="Suchen...">`) instead of explicit `<label>` elements to save space and reduce UI clutter. While visually compact, this approach makes the forms inaccessible to screen readers without explicit ARIA labels.
+**Action:** Any additions or modifications to filter forms (inputs, selects, icon-only buttons like the clear filter '✕' button) must include explicit, translated `aria-label` attributes to ensure keyboard and screen reader accessibility.
