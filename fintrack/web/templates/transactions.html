@@ -8,37 +8,37 @@
 </div>
 
 <form method="get" class="filter-bar">
-  <input type="text" name="q" value="{{ filters.q or '' }}" placeholder="Suchen..." class="input-text" style="flex: 1;">
-  <input type="number" name="min_amount" value="{{ filters.min_amount or '' }}" placeholder="Min. €" class="input-text" style="width: 80px;">
-  <input type="number" name="max_amount" value="{{ filters.max_amount or '' }}" placeholder="Max. €" class="input-text" style="width: 80px;">
-  <input type="month" name="month" value="{{ filters.month or '' }}" class="input-text">
-  <select name="account" class="select-cat">
+  <input type="text" name="q" value="{{ filters.q or '' }}" placeholder="Suchen..." class="input-text" style="flex: 1;" aria-label="Suchbegriff">
+  <input type="number" name="min_amount" value="{{ filters.min_amount or '' }}" placeholder="Min. €" class="input-text" style="width: 80px;" aria-label="Mindestbetrag in Euro">
+  <input type="number" name="max_amount" value="{{ filters.max_amount or '' }}" placeholder="Max. €" class="input-text" style="width: 80px;" aria-label="Höchstbetrag in Euro">
+  <input type="month" name="month" value="{{ filters.month or '' }}" class="input-text" aria-label="Monat">
+  <select name="account" class="select-cat" aria-label="Konto auswählen">
     <option value="">Alle Konten</option>
     {% for acc in accounts %}
     <option value="{{ acc }}" {% if filters.account == acc %}selected{% endif %}>{{ acc }}</option>
     {% endfor %}
   </select>
-  <select name="category" class="select-cat">
+  <select name="category" class="select-cat" aria-label="Kategorie auswählen">
     <option value="">Alle Kategorien</option>
     {% for cat in categories %}
     <option value="{{ cat }}" {% if filters.category == cat %}selected{% endif %}>{{ cat | t }}</option>
     {% endfor %}
   </select>
-  <select name="status" class="select-cat">
+  <select name="status" class="select-cat" aria-label="Status auswählen">
     <option value="">Alle Status</option>
     <option value="needs_review" {% if filters.status == 'needs_review' %}selected{% endif %}>Review</option>
     <option value="auto_categorized" {% if filters.status == 'auto_categorized' %}selected{% endif %}>Auto</option>
     <option value="llm_categorized" {% if filters.status == 'llm_categorized' %}selected{% endif %}>LLM</option>
     <option value="manual_correction" {% if filters.status == 'manual_correction' %}selected{% endif %}>Manuell</option>
   </select>
-  <select name="trip_tag" class="select-cat">
+  <select name="trip_tag" class="select-cat" aria-label="Urlaubs-Tag auswählen">
     <option value="">Alle Trips</option>
     {% for tag in trip_tags %}
     <option value="{{ tag }}" {% if filters.trip_tag == tag %}selected{% endif %}>{{ tag }}</option>
     {% endfor %}
   </select>
   <button type="submit" class="btn btn-secondary">Filtern</button>
-  <a href="/transactions" class="btn btn-secondary" title="Filter zurücksetzen">✕</a>
+  <a href="/transactions" class="btn btn-secondary" title="Filter zurücksetzen" aria-label="Filter zurücksetzen">✕</a>
 </form>
 
 <form id="bulk-form" action="/transactions/bulk-edit" method="post">
@@ -98,7 +98,7 @@
         <span class="tx-cat-badge {{ badge_class }}" title="{{ badge_title }} – {{ tx.category | t if tx.category else 'Unkategorisiert' }}">{{ badge_icon | safe }}{{ tx.category | t if tx.category else 'Unkategorisiert' }}</span>
       </div>
 
-      <a href="/edit/{{ tx.id }}" class="edit-link" title="Bearbeiten">
+      <a href="/edit/{{ tx.id }}" class="edit-link" title="Bearbeiten" aria-label="Buchung bearbeiten">
         <i data-lucide="chevron-right"></i>
       </a>
     </div>
@@ -261,11 +261,11 @@ function toggleReceipt(txId, event) {
 {% if total > page_size %}
 <div class="pagination">
   {% if page > 1 %}
-  <a href="{{ request.url.include_query_params(page=page-1) }}" class="btn btn-secondary">← Zurück</a>
+  <a href="{{ request.url.include_query_params(page=page-1) }}" class="btn btn-secondary" aria-label="Vorherige Seite">← Zurück</a>
   {% endif %}
   <span>Seite {{ page }} / {{ ((total - 1) // page_size + 1) }}</span>
   {% if page * page_size < total %}
-  <a href="{{ request.url.include_query_params(page=page+1) }}" class="btn btn-secondary">Weiter →</a>
+  <a href="{{ request.url.include_query_params(page=page+1) }}" class="btn btn-secondary" aria-label="Nächste Seite">Weiter →</a>
   {% endif %}
 </div>
 {% endif %}
