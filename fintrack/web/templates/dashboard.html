@@ -3,12 +3,12 @@
 {% block content %}
 
 <div class="page-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-  <a href="/?year={{ prev_year }}&month={{ prev_month }}&show_transfers={{ 'true' if show_transfers else 'false' }}" class="btn btn-secondary" style="padding: 0.4rem 0.8rem;">&laquo;</a>
+  <a href="/?year={{ prev_year }}&month={{ prev_month }}&show_transfers={{ 'true' if show_transfers else 'false' }}" class="btn btn-secondary" style="padding: 0.4rem 0.8rem;" aria-label="Vorheriger Monat">&laquo;</a>
   <div style="text-align: center;">
     <h1 style="margin-bottom: 0;">{{ year }}-{{ "%02d"|format(month) }}</h1>
     <p class="subtitle" style="margin-top: 0;">Gesamtausgaben: <strong>{{ "%.2f"|format(total_spending) }} €</strong></p>
   </div>
-  <a href="/?year={{ next_year }}&month={{ next_month }}&show_transfers={{ 'true' if show_transfers else 'false' }}" class="btn btn-secondary" style="padding: 0.4rem 0.8rem;">&raquo;</a>
+  <a href="/?year={{ next_year }}&month={{ next_month }}&show_transfers={{ 'true' if show_transfers else 'false' }}" class="btn btn-secondary" style="padding: 0.4rem 0.8rem;" aria-label="Nächster Monat">&raquo;</a>
 </div>
 
 <div class="filter-bar" style="margin-bottom: 1.5rem; display: flex; justify-content: center; gap: 2rem; align-items: center;">
@@ -16,7 +16,7 @@
     <input type="hidden" name="year" value="{{ year }}">
     <input type="hidden" name="month" value="{{ month }}">
     
-    <select name="account" onchange="this.form.submit()" style="padding: 0.3rem; border-radius: 4px; border: 1px solid var(--border); background: var(--card-bg); color: var(--text);">
+    <select name="account" onchange="this.form.submit()" style="padding: 0.3rem; border-radius: 4px; border: 1px solid var(--border); background: var(--card-bg); color: var(--text);" aria-label="Konto">
         <option value="">Alle Konten</option>
         {% for acc in accounts %}
         <option value="{{ acc }}" {% if current_account == acc %}selected{% endif %}>{{ acc }}</option>
