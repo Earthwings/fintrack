@@ -8,37 +8,37 @@
 </div>
 
 <form method="get" class="filter-bar">
-  <input type="text" name="q" value="{{ filters.q or '' }}" placeholder="Suchen..." class="input-text" style="flex: 1;">
-  <input type="number" name="min_amount" value="{{ filters.min_amount or '' }}" placeholder="Min. €" class="input-text" style="width: 80px;">
-  <input type="number" name="max_amount" value="{{ filters.max_amount or '' }}" placeholder="Max. €" class="input-text" style="width: 80px;">
-  <input type="month" name="month" value="{{ filters.month or '' }}" class="input-text">
-  <select name="account" class="select-cat">
+  <input type="text" name="q" aria-label="Suchen" value="{{ filters.q or '' }}" placeholder="Suchen..." class="input-text" style="flex: 1;">
+  <input type="number" name="min_amount" aria-label="Minimum Betrag" value="{{ filters.min_amount or '' }}" placeholder="Min. €" class="input-text" style="width: 80px;">
+  <input type="number" name="max_amount" aria-label="Maximum Betrag" value="{{ filters.max_amount or '' }}" placeholder="Max. €" class="input-text" style="width: 80px;">
+  <input type="month" name="month" aria-label="Monat" value="{{ filters.month or '' }}" class="input-text">
+  <select name="account" aria-label="Konto" class="select-cat">
     <option value="">Alle Konten</option>
     {% for acc in accounts %}
     <option value="{{ acc }}" {% if filters.account == acc %}selected{% endif %}>{{ acc }}</option>
     {% endfor %}
   </select>
-  <select name="category" class="select-cat">
+  <select name="category" aria-label="Kategorie" class="select-cat">
     <option value="">Alle Kategorien</option>
     {% for cat in categories %}
     <option value="{{ cat }}" {% if filters.category == cat %}selected{% endif %}>{{ cat | t }}</option>
     {% endfor %}
   </select>
-  <select name="status" class="select-cat">
+  <select name="status" aria-label="Status" class="select-cat">
     <option value="">Alle Status</option>
     <option value="needs_review" {% if filters.status == 'needs_review' %}selected{% endif %}>Review</option>
     <option value="auto_categorized" {% if filters.status == 'auto_categorized' %}selected{% endif %}>Auto</option>
     <option value="llm_categorized" {% if filters.status == 'llm_categorized' %}selected{% endif %}>LLM</option>
     <option value="manual_correction" {% if filters.status == 'manual_correction' %}selected{% endif %}>Manuell</option>
   </select>
-  <select name="trip_tag" class="select-cat">
+  <select name="trip_tag" aria-label="Trip Tag" class="select-cat">
     <option value="">Alle Trips</option>
     {% for tag in trip_tags %}
     <option value="{{ tag }}" {% if filters.trip_tag == tag %}selected{% endif %}>{{ tag }}</option>
     {% endfor %}
   </select>
   <button type="submit" class="btn btn-secondary">Filtern</button>
-  <a href="/transactions" class="btn btn-secondary" title="Filter zurücksetzen">✕</a>
+  <a href="/transactions" class="btn btn-secondary" aria-label="Filter zurücksetzen" title="Filter zurücksetzen">✕</a>
 </form>
 
 <form id="bulk-form" action="/transactions/bulk-edit" method="post">
@@ -46,7 +46,7 @@
   <div class="tx-list">
     {% for tx in transactions %}
     <div class="tx-row {% if tx.status == 'needs_review' %}anomaly-row{% endif %}">
-      <input type="checkbox" name="tx_ids" value="{{ tx.id }}" class="tx-checkbox" onchange="updateSelection()">
+      <input type="checkbox" name="tx_ids" value="{{ tx.id }}" aria-label="Buchung auswählen" class="tx-checkbox" onchange="updateSelection()">
       
       <div class="tx-date-meta">
         <span class="tx-date-sm">{{ tx.date.strftime('%d.%m.%y') }}</span>
@@ -98,7 +98,7 @@
         <span class="tx-cat-badge {{ badge_class }}" title="{{ badge_title }} – {{ tx.category | t if tx.category else 'Unkategorisiert' }}">{{ badge_icon | safe }}{{ tx.category | t if tx.category else 'Unkategorisiert' }}</span>
       </div>
 
-      <a href="/edit/{{ tx.id }}" class="edit-link" title="Bearbeiten">
+      <a href="/edit/{{ tx.id }}" class="edit-link" aria-label="Buchung bearbeiten" title="Bearbeiten">
         <i data-lucide="chevron-right"></i>
       </a>
     </div>
@@ -149,13 +149,13 @@
     <span id="selected-count">0</span> ausgewählt
   </div>
   <div class="bulk-inputs">
-    <select name="category" form="bulk-form" class="select-cat-sm">
+    <select name="category" form="bulk-form" aria-label="Kategorie für ausgewählte Buchungen ändern" class="select-cat-sm">
       <option value="">(Kategorie ändern...)</option>
       {% for cat in categories %}
       <option value="{{ cat }}">{{ cat | t }}</option>
       {% endfor %}
     </select>
-    <input type="text" name="trip_tag" form="bulk-form" placeholder="Urlaubs-Tag..." class="input-text-sm">
+    <input type="text" name="trip_tag" form="bulk-form" aria-label="Urlaubs-Tag für ausgewählte Buchungen ändern" placeholder="Urlaubs-Tag..." class="input-text-sm">
     <button type="submit" form="bulk-form" class="btn btn-primary btn-sm">Anwenden</button>
     <button type="button" onclick="clearSelection()" class="btn btn-secondary btn-sm">Abbrechen</button>
   </div>
