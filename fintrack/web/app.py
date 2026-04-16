@@ -889,7 +889,8 @@ async def do_import_receipt(request: Request, files: list[UploadFile] = File(...
                 dest_dir.mkdir(parents=True, exist_ok=True)
                 
                 safe_date = parsed.date.strftime("%Y-%m-%d")
-                final_filename = f"{safe_date}_{parsed.retailer.lower()}_{filename}"
+                safe_filename = Path(filename).name
+                final_filename = f"{safe_date}_{parsed.retailer.lower()}_{safe_filename}"
                 final_path = dest_dir / final_filename
                 
                 with open(final_path, "wb") as f:
