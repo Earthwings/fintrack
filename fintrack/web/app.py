@@ -13,7 +13,7 @@ from typing import Optional
 # Setup / App Init
 # ------------------------------------------------------------------
 import yaml
-from fastapi import FastAPI, Form, Request, UploadFile, BackgroundTasks, File
+from fastapi import BackgroundTasks, FastAPI, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -22,9 +22,9 @@ from sqlalchemy import and_, extract, func, or_
 from fintrack.categories import CATEGORIES, SUB_LABELS
 from fintrack.db import get_session, init_db
 from fintrack.i18n import TRANSLATIONS, get_color, get_icon, translate
-from fintrack.models import Transaction, Statement, Receipt, ReceiptItem
-from fintrack.parser import load_accounts, format_account_name
-from fintrack.pipeline import run_import, process_ai_pipeline
+from fintrack.models import Receipt, ReceiptItem, Statement, Transaction
+from fintrack.parser import format_account_name, load_accounts
+from fintrack.pipeline import process_ai_pipeline, run_import
 from fintrack.rules import load_rules
 
 try:
@@ -500,7 +500,6 @@ async def trends_page(
     period: str = "12m",
     show_transfers: bool = False,
 ):
-    import json
     from datetime import date
 
     from dateutil.relativedelta import relativedelta
@@ -777,7 +776,7 @@ async def do_import(
         rules = load_rules()
         for file in files:
             content = await file.read()
-            filename = file.filename
+            filename = Path(file.filename).name
             ext = Path(filename).suffix.lower()
 
             if ext not in [".csv", ".pdf"]:
@@ -837,13 +836,13 @@ async def do_import_receipt(request: Request, files: list[UploadFile] = File(...
         from fintrack.receipts.processor import (
             parse_dm_receipt,
             parse_edeka_receipt,
-            parse_lidl_json,
             parse_ikea_receipt,
+            parse_lidl_json,
         )
 
         for file in files:
             content = await file.read()
-            filename = file.filename
+            filename = Path(file.filename).name
             ext = Path(filename).suffix.lower()
 
             if ext not in [".pdf", ".json"]:
@@ -1117,7 +1116,6 @@ async def analytics_page(
     review_count = _review_count(session)
     session.close()
 
-    import json
     return templates.TemplateResponse(
         request=request,
         name="analytics.html",
