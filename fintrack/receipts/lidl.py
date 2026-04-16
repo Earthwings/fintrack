@@ -1,13 +1,14 @@
 import json
 import logging
-import requests
 import re
-from pathlib import Path
 from datetime import datetime, timezone
-import lxml.html as html
+from pathlib import Path
 from typing import Any
-from lidlplus import LidlPlusApi
+
+import lxml.html as html
+import requests
 from fpdf import FPDF
+from lidlplus import LidlPlusApi
 
 logger = logging.getLogger(__name__)
 
@@ -88,9 +89,9 @@ def sync_lidl_receipts(country="DE", language="de"):
         logger.info("Lidl Plus: No refresh token found. Starting authentication...")
         
         # PKCE generation
-        import secrets
-        import hashlib
         import base64
+        import hashlib
+        import secrets
         
         code_verifier = secrets.token_urlsafe(64)
         code_challenge = base64.urlsafe_b64encode(hashlib.sha256(code_verifier.encode()).digest()).decode().rstrip("=")

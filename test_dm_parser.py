@@ -1,6 +1,7 @@
-import sys
 from pathlib import Path
+
 from fintrack.receipts.processor import parse_dm_receipt
+
 
 def test_parser():
     sample_files = list(Path("data/receipts/dm").glob("*.pdf"))[:5]

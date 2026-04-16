@@ -8,7 +8,7 @@ from typing import Optional
 import ollama
 from sqlalchemy.orm import Session
 
-from fintrack.categories import CATEGORIES, CATEGORY_SET
+from fintrack.categories import CATEGORIES
 from fintrack.models import Transaction
 
 logger = logging.getLogger(__name__)

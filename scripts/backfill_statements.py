@@ -1,9 +1,10 @@
 """FinTrack – Back-fill statement records from existing transactions."""
 
+
 from sqlalchemy import create_engine, func
 from sqlalchemy.orm import sessionmaker
-from fintrack.models import Transaction, Statement
-import os
+
+from fintrack.models import Statement, Transaction
 
 # Database setup
 engine = create_engine("sqlite:///fintrack.db")
